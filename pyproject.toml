@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "govdata-agent"
+version = "0.1.0"
+description = "Autonomous Enterprise Data Agent with Model Context Protocol (MCP) & AST Guardrails"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "Anbu Chandran Karunanidhi", email = "anbuchandran06@gmail.com" }
+]
+dependencies = [
+    "mcp>=2.2.0",
+    "sqlglot>=30.0.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "google-genai>=1.0.0",
+    "python-dotenv>=1.0.1",
+    "streamlit>=1.40.0",
+    "pandas>=2.2.0",
+    "rich>=13.7.0"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+asyncio_mode = "auto"
