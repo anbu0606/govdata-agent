@@ -2,6 +2,8 @@
 
 An enterprise-grade autonomous data agent built for municipal financial expenditure and public operations analytics, powered by the **Model Context Protocol (MCP)**, **Deterministic AST Guardrails (`sqlglot`)**, and **Gemini 2.0 Flash**.
 
+> 📘 **Master Resume & Interview Preparation Guide:** For full A to Z conceptual explanations, resume bullets, and interview Q&A drills, see [GOVDATA_AGENT_RESUME_AND_INTERVIEW_MASTER_GUIDE.md](../GOVDATA_AGENT_RESUME_AND_INTERVIEW_MASTER_GUIDE.md).
+
 ```
                         [ User Analytical Request ]
                "What was the total expenditure for Q3 2025 
