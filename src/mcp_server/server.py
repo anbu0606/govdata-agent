@@ -1,6 +1,7 @@
 """GovData-Agent Model Context Protocol (MCP) Server.
 
 Exposes standardized, secure JSON-RPC 2.0 database tools to LLMs and agent frameworks.
+Integrated with deterministic AST Guardrails (sqlglot).
 Compatible with MCP SDK 2.x (MCPServer).
 """
 
@@ -10,6 +11,8 @@ from typing import Any, Dict, List, Optional
 from mcp.server.mcpserver import MCPServer
 from src.database.connection import db_manager
 from src.database.schema_catalog import catalog
+from src.guardrails.sql_guard import SQLGuardrail
+from src.guardrails.exceptions import SQLGuardrailError
 from src.config import settings
 
 # Initialize MCP Server
@@ -104,11 +107,12 @@ def get_table_sample(table_name: str, limit: int = 5) -> Dict[str, Any]:
     name="execute_query",
     description=(
         "Executes a validated read-only SQL SELECT query against the municipal database. "
-        "Enforces row limiting, defense-in-depth read-only protection, and execution timing."
+        "Enforces deterministic AST guardrail validation (blocking mutations, allowlist checks, "
+        "and auto-LIMIT injection), defense-in-depth read-only protection, and execution timing."
     )
 )
 def execute_query(sql_query: str, max_rows: int = 100) -> Dict[str, Any]:
-    """Execute a read-only SQL query against the database.
+    """Execute a read-only SQL query through deterministic AST guardrails.
     
     Args:
         sql_query: Read-only SQL SELECT query to execute.
@@ -116,13 +120,35 @@ def execute_query(sql_query: str, max_rows: int = 100) -> Dict[str, Any]:
     """
     safe_max_rows = min(max(1, max_rows), settings.max_sql_limit)
     try:
-        return db_manager.execute_read_only_query(
-            query=sql_query,
+        # Step 1: Deterministic AST Guardrail pass
+        sanitized_sql = SQLGuardrail.validate_and_sanitize(
+            raw_sql=sql_query,
+            default_limit=safe_max_rows,
+            max_limit=settings.max_sql_limit
+        )
+
+        # Step 2: Execute sanitized query on read-only connection
+        res = db_manager.execute_read_only_query(
+            query=sanitized_sql,
             max_rows=safe_max_rows
         )
+        res["sanitized_sql"] = sanitized_sql
+        return res
+    except SQLGuardrailError as exc:
+        return {
+            "error": f"Guardrail Violation: {str(exc)}",
+            "guardrail_blocked": True,
+            "sql_query": sql_query,
+            "columns": [],
+            "rows": [],
+            "row_count": 0,
+            "truncated": False,
+            "execution_time_ms": 0.0
+        }
     except Exception as exc:
         return {
             "error": str(exc),
+            "guardrail_blocked": False,
             "sql_query": sql_query,
             "columns": [],
             "rows": [],
