@@ -114,12 +114,32 @@ pip install -r requirements.txt
 python data/seed_data.py
 ```
 
-### 3. Run Automated Tests
+### 3. Run Automated Tests (All 54 Unit, Guardrail, ReAct & Benchmark Tests)
 ```bash
 pytest tests -v
 ```
 
-### 4. Run MCP Server (stdio transport)
+### 4. Run 50-Query Golden Benchmark
+```bash
+python -m src.telemetry.evaluator
+```
+
+### 5. Launch FastAPI REST Service
+```bash
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+- Interactive Swagger API docs: `http://127.0.0.1:8000/docs`
+- Health check: `http://127.0.0.1:8000/v1/health`
+- Agent query: `POST http://127.0.0.1:8000/v1/agent/query`
+
+### 6. Launch Interactive Streamlit Dashboard
+```bash
+streamlit run ui/app.py
+```
+- Interactive web explorer at `http://localhost:8501`
+- Includes ReAct trajectory accordions, SQL viewer, schema explorer, and live benchmark reports.
+
+### 7. Run MCP Server (stdio transport)
 ```bash
 python -m src.mcp_server.server
 ```
