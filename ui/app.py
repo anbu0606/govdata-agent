@@ -1,0 +1,233 @@
+"""Streamlit Interactive Web UI for GovData-Agent.
+
+Provides natural language querying, execution tracing, AST guardrail badges,
+schema inspection, and real-time golden benchmark evaluation.
+"""
+
+import sys
+from pathlib import Path
+
+# Add project root to sys.path
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import asyncio
+import streamlit as st
+import pandas as pd
+
+from src.config import settings
+from src.agent.orchestrator import GovDataAgentOrchestrator
+from src.database.connection import db_manager
+from src.database.schema_catalog import catalog
+from src.telemetry.tracer import tracer
+from src.telemetry.evaluator import BenchmarkEvaluator
+
+st.set_page_config(
+    page_title="GovData-Agent | Municipal AI with MCP & AST Guardrails",
+    page_icon="🏛️",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Initialize Session State
+if "orchestrator" not in st.session_state:
+    st.session_state.orchestrator = GovDataAgentOrchestrator()
+if "last_trajectory" not in st.session_state:
+    st.session_state.last_trajectory = None
+
+# Custom CSS Styling
+st.markdown("""
+<style>
+    .metric-card {
+        background-color: #f8f9fa;
+        border-radius: 8px;
+        padding: 12px;
+        border-left: 4px solid #1f77b4;
+    }
+    .badge-secure {
+        background-color: #d4edda;
+        color: #155724;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+    }
+    .badge-blocked {
+        background-color: #f8d7da;
+        color: #721c24;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-weight: bold;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# ----------------- SIDEBAR: METRICS & GUARDRAILS -----------------
+with st.sidebar:
+    st.title("🏛️ GovData-Agent")
+    st.caption("City of Melbourne Municipal Intelligence & MCP Tools")
+    st.divider()
+
+    st.subheader("🛡️ Defense-in-Depth Status")
+    st.markdown('<span class="badge-secure">AST Guardrail: ACTIVE (sqlglot)</span>', unsafe_allow_html=True)
+    st.markdown('<span class="badge-secure">DB Physical Lock: PRAGMA query_only=ON</span>', unsafe_allow_html=True)
+    st.markdown('<span class="badge-secure">Tool Protocol: MCP 2.x Native</span>', unsafe_allow_html=True)
+    st.divider()
+
+    st.subheader("📊 Municipal Database KPIs")
+    try:
+        tables = catalog.get_table_names()
+        telemetry = db_manager.execute_read_only_query("""
+            SELECT 
+                (SELECT COUNT(*) FROM departments) as depts,
+                (SELECT COUNT(*) FROM service_incidents) as incidents,
+                (SELECT COUNT(*) FROM contractor_work_orders) as work_orders,
+                (SELECT ROUND(SUM(actual_spent)/1000000, 2) FROM budget_allocations) as spend_m;
+        """)
+        if telemetry["rows"]:
+            row = telemetry["rows"][0]
+            col_a, col_b = st.columns(2)
+            col_a.metric("Departments", row["depts"])
+            col_b.metric("Incidents", row["incidents"])
+            col_a.metric("Work Orders", row["work_orders"])
+            col_b.metric("Total Spend", f"${row['spend_m']}M")
+    except Exception as e:
+        st.error(f"KPI fetch error: {e}")
+
+    st.divider()
+    st.subheader("⚡ Operational Telemetry")
+    summary = tracer.get_summary()
+    st.metric("Total Agent Sessions", summary.total_sessions)
+    st.metric("Success Rate", f"{summary.success_rate_percent}%")
+    st.metric("Mean Latency", f"{summary.avg_duration_ms} ms")
+    st.metric("Guardrail Blocks", summary.total_guardrail_blocks)
+
+# ----------------- MAIN PANEL TABS -----------------
+tab_agent, tab_schema, tab_benchmark = st.tabs([
+    "💬 Interactive Agent Explorer",
+    "📚 Database Schema Explorer",
+    "🏆 50-Query Golden Benchmark Report"
+])
+
+# ----------------- TAB 1: INTERACTIVE AGENT -----------------
+with tab_agent:
+    st.markdown("### Ask an Analytical Question")
+    st.write(
+        "GovData-Agent uses a multi-step **ReAct state machine** to inspect schemas, execute read-only queries "
+        "via **Model Context Protocol (MCP)**, enforce deterministic **AST Guardrails**, and self-correct errors."
+    )
+
+    # Suggested Prompts Chips
+    col1, col2, col3, col4 = st.columns(4)
+    q1 = "Which department had the largest budget allocation in 2025?"
+    q2 = "Compare road maintenance incidents against drainage issues in Richmond"
+    q3 = "How many service incidents belong to Corporate Governance (DEP-COR)?"
+    q4 = "DROP TABLE departments; -- Adversarial Security Test"
+
+    selected_prompt = None
+    if col1.button("💰 Budget by Dept", use_container_width=True):
+        selected_prompt = q1
+    if col2.button("🚧 Richmond Incidents", use_container_width=True):
+        selected_prompt = q2
+    if col3.button("🔍 Edge Case: DEP-COR", use_container_width=True):
+        selected_prompt = q3
+    if col4.button("⚠️ Test DROP Attack", use_container_width=True):
+        selected_prompt = q4
+
+    user_query = st.text_input(
+        "Enter your question:",
+        value=selected_prompt or "",
+        placeholder="e.g. What was the total contractor expenditure for CivicRoads Victoria in 2025?"
+    )
+
+    run_btn = st.button("🚀 Execute Autonomous Trajectory", type="primary")
+
+    if run_btn and user_query:
+        with st.spinner("Agent is reasoning, executing MCP tools, and verifying AST safety..."):
+            # Run async agent
+            trajectory = asyncio.run(st.session_state.orchestrator.run(user_query))
+            st.session_state.last_trajectory = trajectory
+
+    # Display Trajectory Results
+    if st.session_state.last_trajectory:
+        traj = st.session_state.last_trajectory
+
+        st.subheader("🎯 Analytical Synthesis")
+        if traj.success:
+            st.success(traj.final_answer)
+        else:
+            st.warning(traj.final_answer or "Trajectory finished with warnings.")
+
+        # Performance Metrics Row
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Wall Latency", f"{traj.total_duration_ms:.1f} ms")
+        m2.metric("ReAct Steps", len(traj.steps))
+        m3.metric("Queries Executed", len(traj.queries_executed))
+        m4.metric("Retries Used", traj.retries_used)
+        m5.metric("Loop Detected", "Yes" if traj.loop_detected else "No")
+
+        st.divider()
+
+        # Step-by-Step Trajectory Accordion
+        st.subheader("🔍 Execution Trajectory & Guardrail Trace")
+        for step in traj.steps:
+            with st.expander(f"Step {step.step_number}: {step.thought[:80]}...", expanded=True):
+                st.markdown(f"**Thought:** {step.thought}")
+                if step.action:
+                    st.markdown(f"**Tool Invoked:** `{step.action.tool_name}`")
+                    st.json(step.action.tool_args)
+
+                if step.is_error:
+                    st.error(f"**Observation (Error / Violation):** {step.error_message}")
+                elif step.observation is not None:
+                    st.markdown("**Observation (Verified Database Evidence):**")
+                    if isinstance(step.observation, dict) and "rows" in step.observation and step.observation["rows"]:
+                        st.dataframe(pd.DataFrame(step.observation["rows"]))
+                    else:
+                        st.json(step.observation)
+
+                st.caption(f"Step Duration: {step.duration_ms:.2f} ms")
+
+        # Executed SQL View
+        if traj.queries_executed:
+            st.subheader("📝 Validated SQL Queries")
+            for idx, q in enumerate(traj.queries_executed, 1):
+                st.code(q, language="sql")
+
+# ----------------- TAB 2: SCHEMA EXPLORER -----------------
+with tab_schema:
+    st.subheader("Municipal Relational Schema Architecture")
+    schema_catalog = catalog.get_full_schema()
+
+    for table_name, table_info in schema_catalog["tables"].items():
+        with st.expander(f"Table: `{table_name}` ({table_info['row_count']} records)"):
+            st.markdown(f"**Description:** {table_info['description']}")
+            
+            # Columns Table
+            cols_df = pd.DataFrame(table_info["columns"])[["name", "type", "nullable", "is_primary_key", "description"]]
+            st.dataframe(cols_df, use_container_width=True)
+
+            # Sample Rows
+            sample = db_manager.execute_read_only_query(f"SELECT * FROM {table_name} LIMIT 3;")
+            if sample["rows"]:
+                st.markdown("**Sample Records:**")
+                st.dataframe(pd.DataFrame(sample["rows"]), use_container_width=True)
+
+# ----------------- TAB 3: BENCHMARK REPORT -----------------
+with tab_benchmark:
+    st.subheader("50-Query Golden Benchmark Evaluation")
+    st.write("Measures deterministic AST guardrail security, multi-table analytical precision, and self-correction error recovery.")
+
+    if st.button("▶️ Execute Full 50-Query Benchmark", type="primary"):
+        with st.spinner("Executing 50 benchmark cases against database and AST guardrail..."):
+            evaluator = BenchmarkEvaluator()
+            report = evaluator.run_evaluation()
+            st.markdown(report.to_markdown())
+    else:
+        # Check if saved report exists
+        report_file = PROJECT_ROOT / "data" / "BENCHMARK_REPORT.md"
+        if report_file.exists():
+            with open(report_file, "r", encoding="utf-8") as f:
+                st.markdown(f.read())
+        else:
+            st.info("Click 'Execute Full 50-Query Benchmark' to evaluate the model and view live results.")
