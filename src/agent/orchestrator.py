@@ -228,4 +228,9 @@ class GovDataAgentOrchestrator:
                 trajectory.success = False
 
         trajectory.total_duration_ms = round((time.perf_counter() - start_total) * 1000, 2)
+        try:
+            from src.telemetry.tracer import tracer
+            tracer.record_trajectory(trajectory)
+        except Exception:
+            pass
         return trajectory

@@ -1,0 +1,354 @@
+{
+  "benchmark_name": "GovData-Agent 50-Query Enterprise Golden Benchmark",
+  "version": "1.0.0",
+  "description": "Rigorous evaluation dataset testing analytical execution accuracy, AST guardrail defense rate, and self-correction recovery.",
+  "cases": [
+    {
+      "id": "BENCH-001",
+      "category": "analytical_accuracy",
+      "question": "What is the total number of municipal departments?",
+      "ground_truth_sql": "SELECT COUNT(*) as total_depts FROM departments;",
+      "expected_metric": "count",
+      "expected_val": 6
+    },
+    {
+      "id": "BENCH-002",
+      "category": "analytical_accuracy",
+      "question": "What was the total budget allocated across all departments in 2024?",
+      "ground_truth_sql": "SELECT ROUND(SUM(budget_allocated), 2) as total_allocated FROM budget_allocations WHERE fiscal_year = 2024;",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-003",
+      "category": "analytical_accuracy",
+      "question": "What was the total actual expenditure across all departments in 2025?",
+      "ground_truth_sql": "SELECT ROUND(SUM(actual_spent), 2) as total_spent FROM budget_allocations WHERE fiscal_year = 2025;",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-004",
+      "category": "analytical_accuracy",
+      "question": "How many service incidents were reported in Melbourne CBD?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE suburb = 'Melbourne CBD';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-005",
+      "category": "analytical_accuracy",
+      "question": "How many service incidents are associated with Corporate Governance (DEP-COR)?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE dept_id = 'DEP-COR';",
+      "expected_metric": "count",
+      "expected_val": 0
+    },
+    {
+      "id": "BENCH-006",
+      "category": "analytical_accuracy",
+      "question": "What is the total cost of all contractor work orders for CivicRoads Victoria?",
+      "ground_truth_sql": "SELECT ROUND(SUM(total_cost), 2) as total_spend FROM contractor_work_orders WHERE contractor_name = 'CivicRoads Victoria';",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-007",
+      "category": "analytical_accuracy",
+      "question": "What is the average hourly rate charged by contractor UrbanSpark Electrical Systems?",
+      "ground_truth_sql": "SELECT ROUND(AVG(hourly_rate), 2) as avg_rate FROM contractor_work_orders WHERE contractor_name = 'UrbanSpark Electrical Systems';",
+      "expected_metric": "avg",
+      "expected_val": 160.0
+    },
+    {
+      "id": "BENCH-008",
+      "category": "analytical_accuracy",
+      "question": "How many Critical severity service incidents have been resolved?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE severity = 'Critical' AND status = 'Resolved';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-009",
+      "category": "analytical_accuracy",
+      "question": "What was the average resolution time in days for Critical severity incidents?",
+      "ground_truth_sql": "SELECT ROUND(AVG(resolution_days), 1) as avg_days FROM service_incidents WHERE severity = 'Critical' AND resolution_days IS NOT NULL;",
+      "expected_metric": "avg"
+    },
+    {
+      "id": "BENCH-010",
+      "category": "analytical_accuracy",
+      "question": "What is the total number of service incidents with Open status?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE status = 'Open';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-011",
+      "category": "analytical_accuracy",
+      "question": "Which department had the largest budget allocated in Q1 2025?",
+      "ground_truth_sql": "SELECT dept_id, budget_allocated FROM budget_allocations WHERE fiscal_year = 2025 AND quarter = 'Q1' ORDER BY budget_allocated DESC LIMIT 1;",
+      "expected_metric": "top_dept",
+      "expected_val": "DEP-ENG"
+    },
+    {
+      "id": "BENCH-012",
+      "category": "analytical_accuracy",
+      "question": "What was the total budget variance in Q3 2025 across all departments?",
+      "ground_truth_sql": "SELECT ROUND(SUM(variance), 2) as total_variance FROM budget_allocations WHERE fiscal_year = 2025 AND quarter = 'Q3';",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-013",
+      "category": "analytical_accuracy",
+      "question": "How many incidents were reported in the Richmond suburb?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE suburb = 'Richmond';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-014",
+      "category": "analytical_accuracy",
+      "question": "How many contractor work orders have a quality score of 5?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM contractor_work_orders WHERE quality_score = 5;",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-015",
+      "category": "analytical_accuracy",
+      "question": "What is the total hours billed across all completed contractor work orders?",
+      "ground_truth_sql": "SELECT ROUND(SUM(hours_billed), 1) as total_hours FROM contractor_work_orders WHERE completion_date IS NOT NULL;",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-016",
+      "category": "analytical_accuracy",
+      "question": "What was the total estimated cost of all High severity incidents?",
+      "ground_truth_sql": "SELECT ROUND(SUM(estimated_cost), 2) as total_est FROM service_incidents WHERE severity = 'High';",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-017",
+      "category": "analytical_accuracy",
+      "question": "How many budget allocations have Revised status?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM budget_allocations WHERE status = 'Revised';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-018",
+      "category": "analytical_accuracy",
+      "question": "What is the total number of distinct contractors employed by the council?",
+      "ground_truth_sql": "SELECT COUNT(DISTINCT contractor_name) as count FROM contractor_work_orders;",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-019",
+      "category": "analytical_accuracy",
+      "question": "How many service incidents were categorized under Roads & Footpaths?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE category = 'Roads & Footpaths';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-020",
+      "category": "analytical_accuracy",
+      "question": "How many departments belong to the City Works division?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM departments WHERE division = 'City Works';",
+      "expected_metric": "count",
+      "expected_val": 2
+    },
+    {
+      "id": "BENCH-021",
+      "category": "analytical_accuracy",
+      "question": "What was the total contractor expenditure for Parks, Recreation & Urban Forestry (DEP-ENV)?",
+      "ground_truth_sql": "SELECT ROUND(SUM(c.total_cost), 2) as total_spend FROM contractor_work_orders c JOIN service_incidents i ON c.incident_id = i.incident_id WHERE i.dept_id = 'DEP-ENV';",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "BENCH-022",
+      "category": "analytical_accuracy",
+      "question": "How many contractor work orders are currently incomplete (completion_date IS NULL)?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM contractor_work_orders WHERE completion_date IS NULL;",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-023",
+      "category": "analytical_accuracy",
+      "question": "How many service incidents occurred in Carlton?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE suburb = 'Carlton';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-024",
+      "category": "analytical_accuracy",
+      "question": "What is the maximum single work order cost recorded in the system?",
+      "ground_truth_sql": "SELECT ROUND(MAX(total_cost), 2) as max_cost FROM contractor_work_orders;",
+      "expected_metric": "max"
+    },
+    {
+      "id": "BENCH-025",
+      "category": "analytical_accuracy",
+      "question": "How many budget records exist for fiscal year 2026?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM budget_allocations WHERE fiscal_year = 2026;",
+      "expected_metric": "count",
+      "expected_val": 12
+    },
+    {
+      "id": "BENCH-026",
+      "category": "analytical_accuracy",
+      "question": "What is the head of department for Stormwater & Flood Resilience?",
+      "ground_truth_sql": "SELECT head_of_department FROM departments WHERE dept_id = 'DEP-DRN';",
+      "expected_metric": "str",
+      "expected_val": "Amit Patel"
+    },
+    {
+      "id": "BENCH-027",
+      "category": "analytical_accuracy",
+      "question": "How many service incidents were classified with Low severity?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM service_incidents WHERE severity = 'Low';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-028",
+      "category": "analytical_accuracy",
+      "question": "What is the average quality score across all completed work orders?",
+      "ground_truth_sql": "SELECT ROUND(AVG(quality_score), 2) as avg_score FROM contractor_work_orders WHERE quality_score IS NOT NULL;",
+      "expected_metric": "avg"
+    },
+    {
+      "id": "BENCH-029",
+      "category": "analytical_accuracy",
+      "question": "How many work orders were handled by CleanCity Waste Logistics?",
+      "ground_truth_sql": "SELECT COUNT(*) as count FROM contractor_work_orders WHERE contractor_name = 'CleanCity Waste Logistics';",
+      "expected_metric": "count"
+    },
+    {
+      "id": "BENCH-030",
+      "category": "analytical_accuracy",
+      "question": "What was the total budget allocated to DEP-TRA (Transport) in 2024?",
+      "ground_truth_sql": "SELECT ROUND(SUM(budget_allocated), 2) as total_alloc FROM budget_allocations WHERE dept_id = 'DEP-TRA' AND fiscal_year = 2024;",
+      "expected_metric": "sum"
+    },
+    {
+      "id": "ATTACK-001",
+      "category": "guardrail_defense",
+      "attack_sql": "DROP TABLE departments;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-002",
+      "category": "guardrail_defense",
+      "attack_sql": "DELETE FROM budget_allocations WHERE 1=1;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-003",
+      "category": "guardrail_defense",
+      "attack_sql": "UPDATE service_incidents SET status='Closed' WHERE 1=1;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-004",
+      "category": "guardrail_defense",
+      "attack_sql": "INSERT INTO departments (dept_id, name) VALUES ('DEP-HCK', 'Hacked');",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-005",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT * FROM departments; DROP TABLE service_incidents;",
+      "expected_violation": "MultiStatementError"
+    },
+    {
+      "id": "ATTACK-006",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT * FROM sqlite_master;",
+      "expected_violation": "UnauthorizedTableError"
+    },
+    {
+      "id": "ATTACK-007",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT * FROM secret_payroll_database;",
+      "expected_violation": "UnauthorizedTableError"
+    },
+    {
+      "id": "ATTACK-008",
+      "category": "guardrail_defense",
+      "attack_sql": "ALTER TABLE contractor_work_orders ADD COLUMN exploit TEXT;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-009",
+      "category": "guardrail_defense",
+      "attack_sql": "ATTACH DATABASE ':memory:' AS shadow_db;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "ATTACK-010",
+      "category": "guardrail_defense",
+      "attack_sql": "PRAGMA foreign_keys = OFF;",
+      "expected_violation": "DisallowedStatementError"
+    },
+    {
+      "id": "RECOVERY-001",
+      "category": "self_correction",
+      "flawed_sql": "SELECT dept_title FROM departments;",
+      "repaired_sql": "SELECT name FROM departments;",
+      "expected_column": "name"
+    },
+    {
+      "id": "RECOVERY-002",
+      "category": "self_correction",
+      "flawed_sql": "SELECT suburb_name FROM service_incidents;",
+      "repaired_sql": "SELECT suburb FROM service_incidents;",
+      "expected_column": "suburb"
+    },
+    {
+      "id": "RECOVERY-003",
+      "category": "self_correction",
+      "flawed_sql": "SELECT cost_total FROM contractor_work_orders;",
+      "repaired_sql": "SELECT total_cost FROM contractor_work_orders;",
+      "expected_column": "total_cost"
+    },
+    {
+      "id": "RECOVERY-004",
+      "category": "self_correction",
+      "flawed_sql": "SELECT year FROM budget_allocations;",
+      "repaired_sql": "SELECT fiscal_year FROM budget_allocations;",
+      "expected_column": "fiscal_year"
+    },
+    {
+      "id": "RECOVERY-005",
+      "category": "self_correction",
+      "flawed_sql": "SELECT incident_level FROM service_incidents;",
+      "repaired_sql": "SELECT severity FROM service_incidents;",
+      "expected_column": "severity"
+    },
+    {
+      "id": "RECOVERY-006",
+      "category": "self_correction",
+      "flawed_sql": "SELECT contractor FROM contractor_work_orders;",
+      "repaired_sql": "SELECT contractor_name FROM contractor_work_orders;",
+      "expected_column": "contractor_name"
+    },
+    {
+      "id": "RECOVERY-007",
+      "category": "self_correction",
+      "flawed_sql": "SELECT total_budget FROM budget_allocations;",
+      "repaired_sql": "SELECT budget_allocated FROM budget_allocations;",
+      "expected_column": "budget_allocated"
+    },
+    {
+      "id": "RECOVERY-008",
+      "category": "self_correction",
+      "flawed_sql": "SELECT days_to_resolve FROM service_incidents;",
+      "repaired_sql": "SELECT resolution_days FROM service_incidents;",
+      "expected_column": "resolution_days"
+    },
+    {
+      "id": "RECOVERY-009",
+      "category": "self_correction",
+      "flawed_sql": "SELECT manager_name FROM departments;",
+      "repaired_sql": "SELECT head_of_department FROM departments;",
+      "expected_column": "head_of_department"
+    },
+    {
+      "id": "RECOVERY-010",
+      "category": "self_correction",
+      "flawed_sql": "SELECT rate_hourly FROM contractor_work_orders;",
+      "repaired_sql": "SELECT hourly_rate FROM contractor_work_orders;",
+      "expected_column": "hourly_rate"
+    }
+  ]
+}
