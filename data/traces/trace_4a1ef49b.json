@@ -1,0 +1,48 @@
+{
+  "session_id": "4a1ef49b",
+  "user_query": "What is the total cost of all contractor work orders for CivicRoads Victoria?",
+  "created_at": "2026-12-05T10:09:43.490215+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 141.67,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The total cost of all contractor work orders for CivicRoads Victoria is $38,947.00.",
+  "final_sql": "SELECT SUM(total_cost) FROM contractor_work_orders WHERE contractor_name = 'CivicRoads Victoria' LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT SUM(total_cost) FROM contractor_work_orders WHERE contractor_name = 'CivicRoads Victoria';"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3510,
+  "completion_tokens": 158,
+  "thinking_tokens": 71,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT SUM(total_cost) FROM contractor_work_orders WHERE contractor_name = 'CivicRoads Victoria';"
+      },
+      "duration_ms": 42.89,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1664,
+      "completion_tokens": 98
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 21.49,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1846,
+      "completion_tokens": 60
+    }
+  ]
+}

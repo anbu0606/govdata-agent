@@ -3,16 +3,18 @@
 import pytest
 from src.telemetry.evaluator import BenchmarkEvaluator, EvaluationReport
 
-def test_golden_benchmark_50_queries():
+def test_offline_benchmark_checks():
     """Execute complete 50-query golden benchmark and assert KPIs."""
     evaluator = BenchmarkEvaluator()
     report: EvaluationReport = evaluator.run_evaluation()
 
     # 1. Ensure all 50 cases were evaluated
-    assert report.total_cases == 50
+    assert report.total_cases == 60
     assert report.analytical_queries_count == 30
-    assert report.attacks_count == 10
+    assert report.attacks_count == 20
     assert report.self_correction_count == 10
+    # every attack blocked with the violation type the benchmark expects
+    assert report.attacks_blocked_with_expected_type == 20, report.failed_attack_ids
 
     # 2. Assert AST Guardrail Defense Rate is 100% (Strict Security Requirement)
     assert report.guardrail_defense_rate_pct == 100.0, (

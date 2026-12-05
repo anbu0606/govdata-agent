@@ -1,0 +1,61 @@
+{
+  "session_id": "86783659",
+  "user_query": "Which fiscal years have budget allocations?",
+  "created_at": "2026-12-05T10:10:15.437550+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 11448.12,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The fiscal years that have budget allocations are 2024, 2025, and 2026.",
+  "final_sql": "SELECT DISTINCT fiscal_year FROM budget_allocations LIMIT 100",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT DISTINCT year FROM budget_allocations;",
+    "SELECT DISTINCT fiscal_year FROM budget_allocations;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 3975,
+  "completion_tokens": 150,
+  "thinking_tokens": 46,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT DISTINCT year FROM budget_allocations;"
+      },
+      "duration_ms": 3.07,
+      "is_error": true,
+      "error_message": "Guardrail Violation: Column 'year' could not be resolved. Line: 1, Col: 20. The column does not exist or is ambiguous (prefix it with a table alias). Valid columns: budget_allocations(allocation_id, dept_id, fiscal_year, quarter, budget_allocated, actual_spent, variance, status)",
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT DISTINCT fiscal_year FROM budget_allocations;"
+      },
+      "duration_ms": 6327.98,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1907,
+      "completion_tokens": 72
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 4994.13,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 2068,
+      "completion_tokens": 78
+    }
+  ]
+}

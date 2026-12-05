@@ -39,3 +39,9 @@ data/*.sqlite3
 # IDE
 .vscode/
 .idea/
+
+# Local scratch and mock-only outputs
+_to_delete/
+data/AGENT_EVAL_REPORT_MOCK.md
+data/eval_runs/*_mock.json
+data/llm_cache/

@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "govdata-agent"
-version = "0.1.0"
-description = "Autonomous Enterprise Data Agent with Model Context Protocol (MCP) & AST Guardrails"
+version = "0.2.0"
+description = "Natural-language analytics agent with MCP tools, an AST SQL guardrail and a real-LLM eval harness"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 authors = [
     { name = "Anbu Chandran Karunanidhi", email = "anbuchandran06@gmail.com" }
 ]
@@ -18,9 +18,10 @@ dependencies = [
     "pydantic-settings>=2.6.0",
     "fastapi>=0.115.0",
     "uvicorn>=0.30.0",
-    "google-genai>=1.0.0",
+    "google-genai>=1.40.0",
+    "httpx>=0.27.0",
     "python-dotenv>=1.0.1",
-    "streamlit>=1.40.0",
+    "streamlit>=1.50.0",
     "pandas>=2.2.0",
     "rich>=13.7.0"
 ]

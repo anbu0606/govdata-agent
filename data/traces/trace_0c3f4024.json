@@ -1,0 +1,48 @@
+{
+  "session_id": "0c3f4024",
+  "user_query": "What was the total budget allocated to DEP-TRA (Transport) in 2024?",
+  "created_at": "2026-12-05T10:14:00.223087+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 82.36,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The total budget allocated to DEP-TRA (Transport) in 2024 was $6,588,578.97.",
+  "final_sql": "SELECT SUM(budget_allocated) AS total_budget FROM budget_allocations WHERE dept_id = 'DEP-TRA' AND fiscal_year = 2024 LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT SUM(budget_allocated) AS total_budget FROM budget_allocations WHERE dept_id = 'DEP-TRA' AND fiscal_year = 2024;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3523,
+  "completion_tokens": 169,
+  "thinking_tokens": 111,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT SUM(budget_allocated) AS total_budget FROM budget_allocations WHERE dept_id = 'DEP-TRA' AND fiscal_year = 2024;"
+      },
+      "duration_ms": 25.25,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1668,
+      "completion_tokens": 95
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 9.52,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1855,
+      "completion_tokens": 74
+    }
+  ]
+}

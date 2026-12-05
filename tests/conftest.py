@@ -1,9 +1,18 @@
 """Pytest configuration and shared test fixtures for GovData-Agent."""
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 import pytest
 import sqlite3
+
+# Keep test runs out of data/traces (real traces only) and never call a real LLM from tests.
+os.environ["TRACES_DIR"] = tempfile.mkdtemp(prefix="govagent_test_traces_")
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["MCP_TRANSPORT"] = "inprocess"
+os.environ["LLM_RPM"] = "0"          # no pacing sleeps in unit tests
+os.environ["LLM_CACHE"] = "false"
 
 # Ensure src and project root are in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent

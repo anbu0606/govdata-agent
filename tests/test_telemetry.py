@@ -35,8 +35,8 @@ def test_tracer_records_trajectory_and_computes_kpis(tmp_path):
     assert trace.session_id == "test_sess_01"
     assert trace.success is True
     assert trace.steps_count == 1
-    assert trace.estimated_prompt_tokens > 0
-    assert trace.estimated_cost_usd >= 0.0
+    assert trace.prompt_tokens == 0          # no LLM tokens on a hand-built trajectory
+    assert trace.estimated_cost_usd == 0.0   # free tier: prices default to 0
 
     # Verify summary KPIs
     summary = test_tracer.get_summary()

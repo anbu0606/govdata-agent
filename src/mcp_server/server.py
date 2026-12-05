@@ -21,6 +21,12 @@ mcp_server = MCPServer(settings.mcp_server_name)
 # FastMCP alias for backward compatibility and cross-framework imports
 FastMCP = MCPServer
 
+
+def _guardrail_message(exc: Exception) -> str:
+    """Error text fed back to the LLM; always starts with 'Guardrail Violation:'."""
+    msg = str(exc)
+    return msg if msg.startswith("Guardrail Violation") else f"Guardrail Violation: {msg}"
+
 @mcp_server.tool(
     name="get_database_schema",
     description=(
@@ -96,10 +102,15 @@ def get_table_sample(table_name: str, limit: int = 5) -> Dict[str, Any]:
                 "available_tables": allowed_tables,
                 "rows": []
             }
-        return db_manager.execute_read_only_query(
-            f"SELECT * FROM {table_name} LIMIT {safe_limit};",
-            max_rows=safe_limit
+        # Even internal SQL goes through the guardrail: one path to the database.
+        sanitized = SQLGuardrail.validate_and_sanitize(
+            f"SELECT * FROM {table_name} LIMIT {safe_limit}",
+            default_limit=safe_limit,
+            max_limit=20,
         )
+        return db_manager.execute_read_only_query(sanitized, max_rows=safe_limit)
+    except SQLGuardrailError as exc:
+        return {"error": _guardrail_message(exc), "table_name": table_name, "rows": []}
     except Exception as exc:
         return {"error": str(exc), "table_name": table_name, "rows": []}
 
@@ -136,8 +147,9 @@ def execute_query(sql_query: str, max_rows: int = 100) -> Dict[str, Any]:
         return res
     except SQLGuardrailError as exc:
         return {
-            "error": f"Guardrail Violation: {str(exc)}",
+            "error": _guardrail_message(exc),
             "guardrail_blocked": True,
+            "violation_type": type(exc).__name__,
             "sql_query": sql_query,
             "columns": [],
             "rows": [],
@@ -184,7 +196,10 @@ def get_telemetry_summary() -> Dict[str, Any]:
         return {"error": f"Failed to retrieve telemetry summary: {str(exc)}"}
 
 def run_stdio() -> None:
-    """Run MCP server in standard I/O transport mode (for MCP host integrations)."""
+    """Run the MCP server over stdio (how Claude Desktop, IDEs and StdioMCPClient connect).
+
+    stdout is reserved for JSON-RPC messages, so logs must go to stderr.
+    """
     import asyncio
     print(f"Starting {settings.mcp_server_name} on stdio transport...", file=sys.stderr)
     asyncio.run(mcp_server.run_stdio_async())

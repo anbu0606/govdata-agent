@@ -1,0 +1,48 @@
+{
+  "session_id": "5ad12791",
+  "user_query": "How many service incidents occurred in Carlton?",
+  "created_at": "2026-12-05T10:09:46.563745+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 129.8,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "There were 14 service incidents that occurred in Carlton.",
+  "final_sql": "SELECT COUNT(*) AS incident_count FROM service_incidents WHERE suburb = 'Carlton' LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT COUNT(*) AS incident_count FROM service_incidents WHERE suburb = 'Carlton';"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3438,
+  "completion_tokens": 92,
+  "thinking_tokens": 35,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT COUNT(*) AS incident_count FROM service_incidents WHERE suburb = 'Carlton';"
+      },
+      "duration_ms": 28.55,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1656,
+      "completion_tokens": 60
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 20.54,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1782,
+      "completion_tokens": 32
+    }
+  ]
+}

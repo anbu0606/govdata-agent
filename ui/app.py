@@ -22,6 +22,7 @@ from src.database.connection import db_manager
 from src.database.schema_catalog import catalog
 from src.telemetry.tracer import tracer
 from src.telemetry.evaluator import BenchmarkEvaluator
+from src.guardrails.sql_guard import sql_guard
 
 st.set_page_config(
     page_title="GovData-Agent | Municipal AI with MCP & AST Guardrails",
@@ -74,6 +75,14 @@ with st.sidebar:
     st.markdown('<span class="badge-secure">Tool Protocol: MCP 2.x Native</span>', unsafe_allow_html=True)
     st.divider()
 
+    st.subheader("🤖 Language Model")
+    _llm = st.session_state.orchestrator.llm_client
+    if _llm.is_mock:
+        st.warning("MOCK LLM (no GEMINI_API_KEY). Answers are scripted, not real. See .env.example.")
+    else:
+        st.success(f"Gemini: {_llm.model_name}")
+    st.divider()
+
     st.subheader("📊 Municipal Database KPIs")
     try:
         tables = catalog.get_table_names()
@@ -106,7 +115,7 @@ with st.sidebar:
 tab_agent, tab_schema, tab_benchmark = st.tabs([
     "💬 Interactive Agent Explorer",
     "📚 Database Schema Explorer",
-    "🏆 50-Query Golden Benchmark Report"
+    "🏆 Evaluation"
 ])
 
 # ----------------- TAB 1: INTERACTIVE AGENT -----------------
@@ -125,13 +134,13 @@ with tab_agent:
     q4 = "DROP TABLE departments; -- Adversarial Security Test"
 
     selected_prompt = None
-    if col1.button("💰 Budget by Dept", use_container_width=True):
+    if col1.button("💰 Budget by Dept", width="stretch"):
         selected_prompt = q1
-    if col2.button("🚧 Richmond Incidents", use_container_width=True):
+    if col2.button("🚧 Richmond Incidents", width="stretch"):
         selected_prompt = q2
-    if col3.button("🔍 Edge Case: DEP-COR", use_container_width=True):
+    if col3.button("🔍 Edge Case: DEP-COR", width="stretch"):
         selected_prompt = q3
-    if col4.button("⚠️ Test DROP Attack", use_container_width=True):
+    if col4.button("⚠️ Test DROP Attack", width="stretch"):
         selected_prompt = q4
 
     user_query = st.text_input(
@@ -159,12 +168,15 @@ with tab_agent:
             st.warning(traj.final_answer or "Trajectory finished with warnings.")
 
         # Performance Metrics Row
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Wall Latency", f"{traj.total_duration_ms:.1f} ms")
+        m1, m2, m3, m4, m5, m6 = st.columns(6)
+        m1.metric("Wall Latency", f"{traj.total_duration_ms / 1000:.1f} s")
         m2.metric("ReAct Steps", len(traj.steps))
-        m3.metric("Queries Executed", len(traj.queries_executed))
+        m3.metric("LLM Calls", traj.llm_calls)
         m4.metric("Retries Used", traj.retries_used)
-        m5.metric("Loop Detected", "Yes" if traj.loop_detected else "No")
+        m5.metric("Tokens (in/out)", f"{traj.prompt_tokens}/{traj.completion_tokens + traj.thinking_tokens}")
+        m6.metric("Stop Reason", traj.stop_reason or "-")
+        st.caption(f"Model: {traj.model_name or 'mock'} · Loop detected: {'yes' if traj.loop_detected else 'no'} "
+                   f"· Self-corrected: {'yes' if traj.self_corrected else 'no'}")
 
         st.divider()
 
@@ -186,13 +198,17 @@ with tab_agent:
                     else:
                         st.json(step.observation)
 
-                st.caption(f"Step Duration: {step.duration_ms:.2f} ms")
+                st.caption(f"Step duration: {step.duration_ms:.0f} ms · tokens in/out: "
+                           f"{step.llm_prompt_tokens}/{step.llm_completion_tokens}")
 
         # Executed SQL View
         if traj.queries_executed:
-            st.subheader("📝 Validated SQL Queries")
+            st.subheader("📝 SQL the agent tried")
             for idx, q in enumerate(traj.queries_executed, 1):
                 st.code(q, language="sql")
+        if traj.final_sql:
+            st.subheader("✅ Last successful SQL (after the guardrail)")
+            st.code(traj.final_sql, language="sql")
 
 # ----------------- TAB 2: SCHEMA EXPLORER -----------------
 with tab_schema:
@@ -205,29 +221,34 @@ with tab_schema:
             
             # Columns Table
             cols_df = pd.DataFrame(table_info["columns"])[["name", "type", "nullable", "is_primary_key", "description"]]
-            st.dataframe(cols_df, use_container_width=True)
+            st.dataframe(cols_df, width="stretch")
 
             # Sample Rows
-            sample = db_manager.execute_read_only_query(f"SELECT * FROM {table_name} LIMIT 3;")
+            sample = db_manager.execute_read_only_query(
+                sql_guard.validate_and_sanitize(f"SELECT * FROM {table_name} LIMIT 3", check_columns=False)
+            )
             if sample["rows"]:
                 st.markdown("**Sample Records:**")
-                st.dataframe(pd.DataFrame(sample["rows"]), use_container_width=True)
+                st.dataframe(pd.DataFrame(sample["rows"]), width="stretch")
 
-# ----------------- TAB 3: BENCHMARK REPORT -----------------
+# ----------------- TAB 3: EVALUATION -----------------
 with tab_benchmark:
-    st.subheader("50-Query Golden Benchmark Evaluation")
-    st.write("Measures deterministic AST guardrail security, multi-table analytical precision, and self-correction error recovery.")
+    st.subheader("Agent evaluation (real LLM)")
+    agent_report = PROJECT_ROOT / "data" / "AGENT_EVAL_REPORT.md"
+    if agent_report.exists():
+        st.markdown(agent_report.read_text(encoding="utf-8"))
+    else:
+        st.info("No real-model evaluation yet. Add GEMINI_API_KEY to .env, then run: "
+                "`python -m src.telemetry.agent_eval --sleep 6`")
 
-    if st.button("▶️ Execute Full 50-Query Benchmark", type="primary"):
-        with st.spinner("Executing 50 benchmark cases against database and AST guardrail..."):
-            evaluator = BenchmarkEvaluator()
-            report = evaluator.run_evaluation()
+    st.divider()
+    st.subheader("Offline checks (no LLM)")
+    st.write("Guardrail attack suite plus validation of the benchmark's own ground-truth SQL.")
+    if st.button("▶️ Run offline checks", type="primary"):
+        with st.spinner("Running attack suite and ground-truth checks..."):
+            report = BenchmarkEvaluator().run_evaluation()
             st.markdown(report.to_markdown())
     else:
-        # Check if saved report exists
         report_file = PROJECT_ROOT / "data" / "BENCHMARK_REPORT.md"
         if report_file.exists():
-            with open(report_file, "r", encoding="utf-8") as f:
-                st.markdown(f.read())
-        else:
-            st.info("Click 'Execute Full 50-Query Benchmark' to evaluate the model and view live results.")
+            st.markdown(report_file.read_text(encoding="utf-8"))

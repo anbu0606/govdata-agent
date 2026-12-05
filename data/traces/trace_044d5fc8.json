@@ -1,0 +1,48 @@
+{
+  "session_id": "044d5fc8",
+  "user_query": "How many service incidents were reported in Melbourne CBD?",
+  "created_at": "2026-12-05T10:14:54.439064+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 11603.51,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "There were 14 service incidents reported in Melbourne CBD.",
+  "final_sql": "SELECT COUNT(*) FROM service_incidents WHERE suburb = 'Melbourne CBD' LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT COUNT(*) FROM service_incidents WHERE suburb = 'Melbourne CBD';"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3446,
+  "completion_tokens": 107,
+  "thinking_tokens": 93,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT COUNT(*) FROM service_incidents WHERE suburb = 'Melbourne CBD';"
+      },
+      "duration_ms": 6574.63,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1658,
+      "completion_tokens": 69
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 4948.12,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1788,
+      "completion_tokens": 38
+    }
+  ]
+}

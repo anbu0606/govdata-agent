@@ -1,0 +1,48 @@
+{
+  "session_id": "3a6c623f",
+  "user_query": "What was total municipal spend in 2025?",
+  "created_at": "2026-10-18T11:05:02.607254+00:00",
+  "model_name": "mock",
+  "total_duration_ms": 50.36,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "In fiscal year 2025, total municipal actual expenditure was approximately $9.8M.",
+  "final_sql": "SELECT fiscal_year, ROUND(SUM(actual_spent), 2) AS total_spent FROM budget_allocations WHERE fiscal_year = 2025 LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT fiscal_year, ROUND(SUM(actual_spent), 2) as total_spent FROM budget_allocations WHERE fiscal_year=2025;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "thinking_tokens": 0,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT fiscal_year, ROUND(SUM(actual_spent), 2) as total_spent FROM budget_allocations WHERE fiscal_year=2025;"
+      },
+      "duration_ms": 29.01,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 0.06,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  ]
+}

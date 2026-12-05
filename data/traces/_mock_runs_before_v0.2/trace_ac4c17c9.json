@@ -1,0 +1,36 @@
+{
+  "session_id": "ac4c17c9",
+  "user_query": "Explain system state.",
+  "created_at": "2026-10-18T11:04:24.500045+00:00",
+  "total_duration_ms": 118.89,
+  "success": true,
+  "final_answer": "Summary based on budget and telemetry.",
+  "steps_count": 2,
+  "retries_count": 0,
+  "loop_detected": false,
+  "queries_executed": [],
+  "guardrail_blocks_count": 0,
+  "estimated_prompt_tokens": 1420,
+  "estimated_completion_tokens": 9,
+  "estimated_cost_usd": 0.000146,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "get_database_schema",
+      "tool_args": {},
+      "duration_ms": 46.94,
+      "is_error": false,
+      "error_message": null,
+      "estimated_tokens": 1356
+    },
+    {
+      "step_number": 2,
+      "tool_name": "get_telemetry_summary",
+      "tool_args": {},
+      "duration_ms": 5.59,
+      "is_error": false,
+      "error_message": null,
+      "estimated_tokens": 53
+    }
+  ]
+}

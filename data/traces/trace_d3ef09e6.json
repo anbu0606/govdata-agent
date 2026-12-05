@@ -1,0 +1,48 @@
+{
+  "session_id": "d3ef09e6",
+  "user_query": "How many contractor work orders have a quality score of 5?",
+  "created_at": "2026-12-05T09:52:35.042687+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 7270.38,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "There are 16 contractor work orders with a quality score of 5.",
+  "final_sql": "SELECT COUNT(*) FROM contractor_work_orders WHERE quality_score = 5 LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT COUNT(*) FROM contractor_work_orders WHERE quality_score = 5;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3472,
+  "completion_tokens": 129,
+  "thinking_tokens": 43,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT COUNT(*) FROM contractor_work_orders WHERE quality_score = 5;"
+      },
+      "duration_ms": 3460.43,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1661,
+      "completion_tokens": 74
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 3723.2,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1811,
+      "completion_tokens": 55
+    }
+  ]
+}

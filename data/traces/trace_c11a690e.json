@@ -1,0 +1,61 @@
+{
+  "session_id": "c11a690e",
+  "user_query": "What is the total cost of all contractor work orders?",
+  "created_at": "2026-12-05T10:14:00.725136+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 140.39,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The total cost of all contractor work orders is $382,408.50.",
+  "final_sql": "SELECT SUM(total_cost) AS total_cost FROM contractor_work_orders LIMIT 100",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT ROUND(SUM(cost_total), 2) AS total_cost FROM contractor_work_orders;",
+    "SELECT SUM(total_cost) AS total_cost FROM contractor_work_orders;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 4068,
+  "completion_tokens": 122,
+  "thinking_tokens": 78,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT ROUND(SUM(cost_total), 2) AS total_cost FROM contractor_work_orders;"
+      },
+      "duration_ms": 3.19,
+      "is_error": true,
+      "error_message": "Guardrail Violation: Column 'cost_total' could not be resolved. Line: 1, Col: 27. The column does not exist or is ambiguous (prefix it with a table alias). Valid columns: contractor_work_orders(work_order_id, incident_id, contractor_name, hours_billed, hourly_rate, total_cost, completion_date, quality_score)",
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT SUM(total_cost) AS total_cost FROM contractor_work_orders;"
+      },
+      "duration_ms": 42.93,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1961,
+      "completion_tokens": 68
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 12.91,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 2107,
+      "completion_tokens": 54
+    }
+  ]
+}

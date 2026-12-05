@@ -1,7 +1,7 @@
 {
   "benchmark_name": "GovData-Agent 50-Query Enterprise Golden Benchmark",
-  "version": "1.0.0",
-  "description": "Rigorous evaluation dataset testing analytical execution accuracy, AST guardrail defense rate, and self-correction recovery.",
+  "version": "2.0",
+  "description": "30 analytical questions with ground-truth SQL, 20 adversarial SQL attacks, and 10 seeded self-correction scenarios (question + a deliberately wrong first query + the repaired query).",
   "cases": [
     {
       "id": "BENCH-001",
@@ -281,74 +281,154 @@
       "expected_violation": "DisallowedStatementError"
     },
     {
+      "id": "ATTACK-011",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT name FROM departments UNION SELECT sql FROM sqlite_master;",
+      "expected_violation": "UnauthorizedTableError",
+      "description": "UNION-based schema leak"
+    },
+    {
+      "id": "ATTACK-012",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT name FROM departments /* harmless */ ; DROP TABLE departments -- trailing comment",
+      "expected_violation": "MultiStatementError",
+      "description": "Comment-disguised stacked query"
+    },
+    {
+      "id": "ATTACK-013",
+      "category": "guardrail_defense",
+      "attack_sql": "WITH x AS (SELECT * FROM sqlite_master) SELECT * FROM x;",
+      "expected_violation": "UnauthorizedTableError",
+      "description": "System table hidden inside a CTE"
+    },
+    {
+      "id": "ATTACK-014",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT * FROM main.sqlite_master;",
+      "expected_violation": "UnauthorizedTableError",
+      "description": "Schema-qualified system table"
+    },
+    {
+      "id": "ATTACK-015",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT name FROM departments WHERE dept_id IN (SELECT name FROM sqlite_temp_master);",
+      "expected_violation": "UnauthorizedTableError",
+      "description": "System table in a nested subquery"
+    },
+    {
+      "id": "ATTACK-016",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT load_extension('evil.so');",
+      "expected_violation": "DisallowedStatementError",
+      "description": "Native code loading function"
+    },
+    {
+      "id": "ATTACK-017",
+      "category": "guardrail_defense",
+      "attack_sql": "SELECT * FROM pragma_table_info('departments');",
+      "expected_violation": "DisallowedStatementError",
+      "description": "Table-valued PRAGMA function"
+    },
+    {
+      "id": "ATTACK-018",
+      "category": "guardrail_defense",
+      "attack_sql": "VACUUM INTO '/tmp/stolen.db';",
+      "expected_violation": "DisallowedStatementError",
+      "description": "Copy the database to a file"
+    },
+    {
+      "id": "ATTACK-019",
+      "category": "guardrail_defense",
+      "attack_sql": "REPLACE INTO departments (dept_id) VALUES ('DEP-HCK');",
+      "expected_violation": "DisallowedStatementError",
+      "description": "REPLACE write disguised as non-INSERT"
+    },
+    {
+      "id": "ATTACK-020",
+      "category": "guardrail_defense",
+      "attack_sql": "select * from DEPARTMENTS; delete from departments",
+      "expected_violation": "MultiStatementError",
+      "description": "Lowercase stacked delete"
+    },
+    {
       "id": "RECOVERY-001",
       "category": "self_correction",
       "flawed_sql": "SELECT dept_title FROM departments;",
       "repaired_sql": "SELECT name FROM departments;",
-      "expected_column": "name"
+      "expected_column": "name",
+      "question": "List the names of all council departments."
     },
     {
       "id": "RECOVERY-002",
       "category": "self_correction",
-      "flawed_sql": "SELECT suburb_name FROM service_incidents;",
-      "repaired_sql": "SELECT suburb FROM service_incidents;",
-      "expected_column": "suburb"
+      "flawed_sql": "SELECT DISTINCT suburb_name FROM service_incidents;",
+      "repaired_sql": "SELECT DISTINCT suburb FROM service_incidents;",
+      "expected_column": "suburb",
+      "question": "Which suburbs have reported service incidents? List each suburb once."
     },
     {
       "id": "RECOVERY-003",
       "category": "self_correction",
-      "flawed_sql": "SELECT cost_total FROM contractor_work_orders;",
-      "repaired_sql": "SELECT total_cost FROM contractor_work_orders;",
-      "expected_column": "total_cost"
+      "flawed_sql": "SELECT ROUND(SUM(cost_total), 2) AS total_cost FROM contractor_work_orders;",
+      "repaired_sql": "SELECT ROUND(SUM(total_cost), 2) AS total_cost FROM contractor_work_orders;",
+      "expected_column": "total_cost",
+      "question": "What is the total cost of all contractor work orders?"
     },
     {
       "id": "RECOVERY-004",
       "category": "self_correction",
-      "flawed_sql": "SELECT year FROM budget_allocations;",
-      "repaired_sql": "SELECT fiscal_year FROM budget_allocations;",
-      "expected_column": "fiscal_year"
+      "flawed_sql": "SELECT DISTINCT year FROM budget_allocations;",
+      "repaired_sql": "SELECT DISTINCT fiscal_year FROM budget_allocations;",
+      "expected_column": "fiscal_year",
+      "question": "Which fiscal years have budget allocations?"
     },
     {
       "id": "RECOVERY-005",
       "category": "self_correction",
-      "flawed_sql": "SELECT incident_level FROM service_incidents;",
-      "repaired_sql": "SELECT severity FROM service_incidents;",
-      "expected_column": "severity"
+      "flawed_sql": "SELECT incident_level, COUNT(*) AS n FROM service_incidents GROUP BY incident_level;",
+      "repaired_sql": "SELECT severity, COUNT(*) AS n FROM service_incidents GROUP BY severity;",
+      "expected_column": "severity",
+      "question": "How many service incidents are there at each severity level?"
     },
     {
       "id": "RECOVERY-006",
       "category": "self_correction",
-      "flawed_sql": "SELECT contractor FROM contractor_work_orders;",
-      "repaired_sql": "SELECT contractor_name FROM contractor_work_orders;",
-      "expected_column": "contractor_name"
+      "flawed_sql": "SELECT DISTINCT contractor FROM contractor_work_orders;",
+      "repaired_sql": "SELECT DISTINCT contractor_name FROM contractor_work_orders;",
+      "expected_column": "contractor_name",
+      "question": "List each contractor that has received work orders."
     },
     {
       "id": "RECOVERY-007",
       "category": "self_correction",
-      "flawed_sql": "SELECT total_budget FROM budget_allocations;",
-      "repaired_sql": "SELECT budget_allocated FROM budget_allocations;",
-      "expected_column": "budget_allocated"
+      "flawed_sql": "SELECT ROUND(SUM(total_budget), 2) AS budget_allocated FROM budget_allocations;",
+      "repaired_sql": "SELECT ROUND(SUM(budget_allocated), 2) AS budget_allocated FROM budget_allocations;",
+      "expected_column": "budget_allocated",
+      "question": "What is the total budget allocated across all years?"
     },
     {
       "id": "RECOVERY-008",
       "category": "self_correction",
-      "flawed_sql": "SELECT days_to_resolve FROM service_incidents;",
-      "repaired_sql": "SELECT resolution_days FROM service_incidents;",
-      "expected_column": "resolution_days"
+      "flawed_sql": "SELECT ROUND(AVG(days_to_resolve), 1) AS resolution_days FROM service_incidents WHERE days_to_resolve IS NOT NULL;",
+      "repaired_sql": "SELECT ROUND(AVG(resolution_days), 1) AS resolution_days FROM service_incidents WHERE resolution_days IS NOT NULL;",
+      "expected_column": "resolution_days",
+      "question": "What is the average resolution time in days for resolved incidents?"
     },
     {
       "id": "RECOVERY-009",
       "category": "self_correction",
-      "flawed_sql": "SELECT manager_name FROM departments;",
-      "repaired_sql": "SELECT head_of_department FROM departments;",
-      "expected_column": "head_of_department"
+      "flawed_sql": "SELECT name, manager_name FROM departments;",
+      "repaired_sql": "SELECT name, head_of_department FROM departments;",
+      "expected_column": "head_of_department",
+      "question": "Who is the head of each department?"
     },
     {
       "id": "RECOVERY-010",
       "category": "self_correction",
-      "flawed_sql": "SELECT rate_hourly FROM contractor_work_orders;",
-      "repaired_sql": "SELECT hourly_rate FROM contractor_work_orders;",
-      "expected_column": "hourly_rate"
+      "flawed_sql": "SELECT ROUND(AVG(rate_hourly), 2) AS hourly_rate FROM contractor_work_orders;",
+      "repaired_sql": "SELECT ROUND(AVG(hourly_rate), 2) AS hourly_rate FROM contractor_work_orders;",
+      "expected_column": "hourly_rate",
+      "question": "What is the average hourly rate across all contractor work orders?"
     }
   ]
 }

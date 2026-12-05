@@ -1,0 +1,61 @@
+{
+  "session_id": "3a0576cc",
+  "user_query": "List the names of all council departments.",
+  "created_at": "2026-12-05T10:09:04.360040+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 9044.8,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The council departments are:\n1. Infrastructure & Civil Engineering\n2. Parks, Recreation & Urban Forestry\n3. Resource Recovery & Waste Logistics\n4. Transport, Traffic & Active Mobility\n5. Stormwater & Flood Resilience\n6. Corporate Governance & Digital Services",
+  "final_sql": "SELECT name FROM departments LIMIT 100",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT dept_title FROM departments;",
+    "SELECT name FROM departments;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 3957,
+  "completion_tokens": 142,
+  "thinking_tokens": 63,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT dept_title FROM departments;"
+      },
+      "duration_ms": 2.93,
+      "is_error": true,
+      "error_message": "Guardrail Violation: Column 'dept_title' could not be resolved. Line: 1, Col: 17. The column does not exist or is ambiguous (prefix it with a table alias). Valid columns: departments(dept_id, name, division, head_of_department, budget_code, created_at)",
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT name FROM departments;"
+      },
+      "duration_ms": 5129.97,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1894,
+      "completion_tokens": 59
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 3841.16,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 2063,
+      "completion_tokens": 83
+    }
+  ]
+}

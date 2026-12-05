@@ -1,0 +1,61 @@
+{
+  "session_id": "6f06c049",
+  "user_query": "List the council departments.",
+  "created_at": "2026-10-18T11:05:02.641771+00:00",
+  "model_name": "mock",
+  "total_duration_ms": 26.49,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The departments include Infrastructure, Parks, and Waste Services.",
+  "final_sql": "SELECT dept_id, name FROM departments ORDER BY name LIMIT 3",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT pothole_department FROM departments;",
+    "SELECT dept_id, name FROM departments ORDER BY name LIMIT 3;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "thinking_tokens": 0,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT pothole_department FROM departments;"
+      },
+      "duration_ms": 1.56,
+      "is_error": true,
+      "error_message": "Guardrail Violation: Column 'pothole_department' could not be resolved. Line: 1, Col: 25. The column does not exist or is ambiguous (prefix it with a table alias). Valid columns: departments(dept_id, name, division, head_of_department, budget_code, created_at)",
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT dept_id, name FROM departments ORDER BY name LIMIT 3;"
+      },
+      "duration_ms": 4.7,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 0.06,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  ]
+}

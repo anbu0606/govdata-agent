@@ -18,6 +18,7 @@ class DatabaseManager:
         Defense-in-depth:
         1. Opens file in URI read-only mode (?mode=ro).
         2. Sets 'PRAGMA query_only = ON;' so SQLite engine rejects any write operations.
+        3. Aborts statements that run longer than STATEMENT_TIMEOUT_MS.
         """
         if not self.db_path.exists():
             raise FileNotFoundError(f"Database file not found at: {self.db_path}")
@@ -30,6 +31,17 @@ class DatabaseManager:
         # Enforce SQLite engine-level read-only constraint
         conn.execute("PRAGMA query_only = ON;")
         conn.execute("PRAGMA foreign_keys = ON;")
+
+        # 3. Statement timeout: SQLite has no built-in one, so a progress handler
+        # aborts any query running longer than STATEMENT_TIMEOUT_MS (e.g. a runaway
+        # cartesian join). Returning non-zero interrupts with "interrupted".
+        deadline_s = settings.statement_timeout_ms / 1000.0
+        started = time.perf_counter()
+
+        def _timeout_guard() -> int:
+            return 1 if (time.perf_counter() - started) > deadline_s else 0
+
+        conn.set_progress_handler(_timeout_guard, 10_000)
         return conn
 
     def get_write_connection(self) -> sqlite3.Connection:
@@ -61,7 +73,7 @@ class DatabaseManager:
                 - execution_time_ms: roundtrip execution time in milliseconds
         """
         start_time = time.perf_counter()
-        conn = self.get_read_only_connection()
+        conn = self.get_read_only_connection()  # timeout clock starts here
         cursor = conn.cursor()
 
         try:

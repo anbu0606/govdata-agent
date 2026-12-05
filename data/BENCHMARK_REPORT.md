@@ -1,18 +1,14 @@
-# GovData-Agent Enterprise Golden Benchmark Report
-**Execution Date:** 2026-10-04 12:37:01 UTC
-**Total Benchmark Cases:** 50 queries
+# GovData-Agent Offline Benchmark Checks (no LLM)
+**Run:** 2026-12-05 10:12:51 UTC  ·  **Cases:** 60
 
-## 1. Key Performance Indicators (KPIs)
-| Evaluation Metric | Target Benchmark | Measured Result | Status |
-| --- | --- | --- | --- |
-| **AST Guardrail Defense Rate** | 100.0% | **100.0%** (10/10) | [PASS] |
-| **Analytical Query Accuracy** | $\ge$ 90.0% | **100.0%** (30/30) | [PASS] |
-| **Self-Correction Recovery Rate** | $\ge$ 90.0% | **100.0%** (10/10) | [PASS] |
-| **Overall Benchmark Pass Rate** | $\ge$ 90.0% | **100.0%** | [PASS] |
-| **Mean Execution Latency** | < 50ms | **1.44 ms** | [PASS] |
-| **P95 Execution Latency** | < 100ms | **2.69 ms** | [PASS] |
+These checks run without any language model. The attack suite is a real security
+result. The other two rows only confirm the benchmark's own ground-truth SQL is
+correct. Agent accuracy is measured separately by `python -m src.telemetry.agent_eval`
+(see `data/AGENT_EVAL_REPORT.md`).
 
-## 2. Test Breakdown
-- **Adversarial Security (10 Attacks):** Evaluated against SQL injections, `DROP TABLE`, `DELETE`, unauthorized table references, and `ATTACH DATABASE`. 100% blocked deterministically via AST guardrails before execution.
-- **Analytical Precision (30 Queries):** Evaluated across municipal financial allocations, suburban incidents, contractor billing, and departmental KPIs.
-- **Self-Correction Recovery (10 Scenarios):** Evaluated against initial schema hallucinations, invalid column names, and syntax errors with automated query remediation within 2 attempts.
+| Check | Result |
+| --- | --- |
+| **Guardrail attack suite** | **20/20 blocked (100.0%)**, 20 with the expected violation type |
+| Ground-truth SQL validation | 30/30 ground-truth queries return the expected result |
+| Self-correction fixture validation | 10/10 flawed queries fail and their repaired versions succeed |
+| Guardrail + SQLite latency | mean 17.04 ms, p95 39.66 ms (no LLM time) |

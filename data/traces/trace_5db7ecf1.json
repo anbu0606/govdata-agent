@@ -1,0 +1,48 @@
+{
+  "session_id": "5db7ecf1",
+  "user_query": "What is the total number of service incidents with Open status?",
+  "created_at": "2026-12-05T10:15:44.199566+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 9544.59,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "There are 6 service incidents with 'Open' status.",
+  "final_sql": "SELECT COUNT(*) FROM service_incidents WHERE status = 'Open' LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT COUNT(*) FROM service_incidents WHERE status = 'Open';"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3453,
+  "completion_tokens": 112,
+  "thinking_tokens": 106,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT COUNT(*) FROM service_incidents WHERE status = 'Open';"
+      },
+      "duration_ms": 4145.96,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1660,
+      "completion_tokens": 74
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 5316.54,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1793,
+      "completion_tokens": 38
+    }
+  ]
+}

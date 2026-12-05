@@ -1,0 +1,58 @@
+{
+  "session_id": "7fbe39ee",
+  "user_query": "How many budget records exist for fiscal year 2026?",
+  "created_at": "2026-12-05T10:12:11.121997+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 131.37,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "There are 12 budget records for fiscal year 2026.",
+  "final_sql": "SELECT COUNT(*) FROM budget_allocations WHERE fiscal_year = 2026 LIMIT 100",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT COUNT(*) FROM budget_allocations WHERE fiscal_year = 2026;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 5539,
+  "completion_tokens": 199,
+  "thinking_tokens": 143,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {},
+      "duration_ms": 10.05,
+      "is_error": true,
+      "error_message": "Tool execution failed: Error executing tool execute_query: 1 validation error for execute_queryArguments\nsql_query\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing",
+      "prompt_tokens": 1662,
+      "completion_tokens": 76
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT COUNT(*) FROM budget_allocations WHERE fiscal_year = 2026;"
+      },
+      "duration_ms": 32.49,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1864,
+      "completion_tokens": 77
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 12.34,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 2013,
+      "completion_tokens": 46
+    }
+  ]
+}

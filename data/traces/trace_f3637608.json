@@ -1,0 +1,48 @@
+{
+  "session_id": "f3637608",
+  "user_query": "What was the total estimated cost of all High severity incidents?",
+  "created_at": "2026-12-05T10:12:09.541347+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 118.7,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The total estimated cost of all High severity incidents is $138,810.34.",
+  "final_sql": "SELECT SUM(estimated_cost) FROM service_incidents WHERE severity = 'High' LIMIT 100",
+  "steps_count": 2,
+  "retries_count": 0,
+  "self_corrected": false,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT SUM(estimated_cost) FROM service_incidents WHERE severity = 'High'"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 2,
+  "prompt_tokens": 3476,
+  "completion_tokens": 124,
+  "thinking_tokens": 187,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT SUM(estimated_cost) FROM service_incidents WHERE severity = 'High'"
+      },
+      "duration_ms": 34.65,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1660,
+      "completion_tokens": 68
+    },
+    {
+      "step_number": 2,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 11.24,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1816,
+      "completion_tokens": 56
+    }
+  ]
+}

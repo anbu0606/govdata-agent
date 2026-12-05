@@ -6,7 +6,9 @@ from src.guardrails.exceptions import (
     DisallowedStatementError,
     UnauthorizedTableError,
     MultiStatementError,
-    InvalidSQLError
+    InvalidSQLError,
+    UnknownColumnError,
+    BlockedColumnError,
 )
 
 __all__ = [
@@ -16,5 +18,7 @@ __all__ = [
     "DisallowedStatementError",
     "UnauthorizedTableError",
     "MultiStatementError",
-    "InvalidSQLError"
+    "InvalidSQLError",
+    "UnknownColumnError",
+    "BlockedColumnError",
 ]

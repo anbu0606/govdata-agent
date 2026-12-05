@@ -120,7 +120,11 @@ async def test_agent_self_correction_on_sql_syntax_error():
     assert len(trajectory.steps) == 3
     # Verify Step 1 captured error
     assert trajectory.steps[0].is_error is True
-    assert "no such column" in str(trajectory.steps[0].error_message).lower()
+    # The guardrail's column check now catches the bad column before SQLite runs it,
+    # and tells the model which columns are valid.
+    err = str(trajectory.steps[0].error_message).lower()
+    assert "could not be resolved" in err
+    assert "valid columns" in err
     # Verify Step 2 succeeded
     assert trajectory.steps[1].is_error is False
     assert trajectory.retries_used == 1

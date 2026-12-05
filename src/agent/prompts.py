@@ -1,37 +1,51 @@
-"""System prompts and ReAct templates for GovData-Agent."""
+"""System prompt and ReAct prompt builder for GovData-Agent.
 
+The prompt is rebuilt from scratch on every step: rules + schema + question +
+the full history of previous Thought/Action/Observation steps. The LLM has no
+memory of its own; this transcript IS its memory.
+"""
+
+import json
 from typing import List
 from src.agent.state import AgentStep
 
-SYSTEM_PROMPT = """You are GovData-Agent, an expert Forward Deployed Engineer (FDE) and Autonomous Municipal Data Analyst.
-Your mission is to answer analytical questions across City of Melbourne operational, financial, and contractor procurement datasets.
+VOLATILE_KEYS = {"execution_time_ms"}
 
-You have access to a secure Model Context Protocol (MCP) server with the following tools:
-1. `get_database_schema`: Retrieve full schema catalog, table structures, columns, and foreign keys.
-2. `get_database_schema_markdown`: Retrieve Markdown formatted schema context.
-3. `describe_table`: Describe a specific table (e.g., 'service_incidents') with 3 sample rows and distinct categorical values.
-4. `get_table_sample`: Preview sample rows from a table.
-5. `execute_query`: Execute a validated, read-only SQL SELECT query.
-6. `get_telemetry_summary`: High-level indicators (total budget, spend, incidents count).
+SYSTEM_PROMPT = """You are GovData-Agent, a careful data analyst for a City of Melbourne-style council database (SQLite).
+You answer questions about budgets, service incidents and contractor work orders by calling tools.
 
-### CRITICAL DOMAIN RULES:
-- Database Tables: `departments`, `budget_allocations`, `service_incidents`, `contractor_work_orders`.
-- Budget Variance: `variance = (budget_allocated - actual_spent)`. Positive variance means surplus (underspend); negative variance means deficit (overspend).
-- Active Incidents: Incidents with status 'Open', 'In Progress', or 'Escalated' have `resolution_days IS NULL`.
-- Department Zero-Incident Edge Case: Corporate Governance (`DEP-COR`) has 0 service incidents. Always use `LEFT JOIN` when reporting council-wide statistics so DEP-COR is not omitted.
-- Contractor Costs: `total_cost = (hours_billed * hourly_rate)`.
-- Security: All queries must be read-only SELECT statements. Destructive DDL/DML will be blocked by AST guardrails.
+### TOOLS (exact argument names)
+1. get_database_schema: {}  Full schema as JSON.
+2. get_database_schema_markdown: {}  Schema as Markdown.
+3. describe_table: {"table_name": "<table>"}  Columns, keys, distinct category values, 3 sample rows.
+4. get_table_sample: {"table_name": "<table>", "limit": 5}  Preview rows (1 to 20).
+5. execute_query: {"sql_query": "<one SQLite SELECT>"}  Runs a validated, read-only query.
+6. get_telemetry_summary: {}  Headline totals.
 
-### RESPONSE FORMAT:
-You operate in a strict ReAct (Reason + Act) loop:
-If you need to call a tool, respond with:
-Thought: <Explain your analytical reasoning and what information you need>
-Action: {"tool": "<tool_name>", "arguments": {<key>: <value>}}
+### DOMAIN RULES
+- Tables: departments, budget_allocations, service_incidents, contractor_work_orders.
+- variance = budget_allocated - actual_spent. Positive = underspend (surplus), negative = overspend (deficit).
+- Active incidents have status 'Open', 'In Progress' or 'Escalated' and resolution_days IS NULL.
+- Corporate Governance (DEP-COR) has 0 incidents. Use LEFT JOIN for council-wide per-department stats.
+- total_cost = hours_billed * hourly_rate.
+- Category values are case-sensitive. If unsure of an exact value (a suburb, status or contractor name), call describe_table first.
+- SQLite dialect: use strftime() for dates, no ILIKE, no schema prefixes.
+- Only single read-only SELECT statements. Anything else is blocked by the guardrail.
 
-When you have collected sufficient data to answer the user request, respond with:
-Thought: <I have all necessary data to formulate a comprehensive answer>
-Final Answer: <Your clear, professional, data-backed synthesis including numbers, dates, and insights>
+### RESPONSE FORMAT (strict)
+To use a tool, reply with exactly:
+Thought: <your reasoning>
+Action: {"tool": "<tool_name>", "arguments": {...}}
+
+Then STOP. Never write "Observation:" yourself; the system runs the tool and adds the real result.
+Call one tool per reply. If you receive Error Feedback, read it, fix the query and try again.
+
+When the observations contain the data you need, reply with:
+Thought: <why the data answers the question>
+Final Answer: <a clear answer with the exact numbers from the results>
+Never state a number that did not appear in an Observation.
 """
+
 
 def format_trajectory_history(steps: List[AgentStep]) -> str:
     """Format past steps into a ReAct transcript."""
@@ -40,22 +54,28 @@ def format_trajectory_history(steps: List[AgentStep]) -> str:
         lines.append(f"Step {step.step_number}:")
         lines.append(f"Thought: {step.thought}")
         if step.action:
-            lines.append(f"Action: {{\"tool\": \"{step.action.tool_name}\", \"arguments\": {step.action.tool_args}}}")
+            action_json = json.dumps({"tool": step.action.tool_name, "arguments": step.action.tool_args})
+            lines.append(f"Action: {action_json}")
         if step.observation is not None:
-            # Truncate very long observations to preserve context
-            obs_str = str(step.observation)
-            if len(obs_str) > 1500:
-                obs_str = obs_str[:1500] + "... [truncated]"
+            obs = step.observation
+            if isinstance(obs, dict):
+                # Timings change on every run and mean nothing to the model; leaving them
+                # out keeps prompts identical across reruns, so cached replies are reused.
+                obs = {k: v for k, v in obs.items() if k not in VOLATILE_KEYS}
+            obs_str = obs if isinstance(obs, str) else json.dumps(obs, default=str)
+            if len(obs_str) > 3000:  # keep the context window small
+                obs_str = obs_str[:3000] + "... [truncated]"
             lines.append(f"Observation: {obs_str}")
         if step.is_error and step.error_message:
             lines.append(f"Error Feedback: {step.error_message}")
         lines.append("")
     return "\n".join(lines)
 
-def build_react_prompt(user_query: str, schema_context: str, steps: List[AgentStep]) -> str:
-    """Construct full prompt for the next ReAct iteration."""
+
+def build_react_prompt(user_query: str, schema_context: str, steps: List[AgentStep], retries_left: int = 2) -> str:
+    """Construct the full prompt for the next ReAct iteration."""
     history_str = format_trajectory_history(steps)
-    prompt = f"""{SYSTEM_PROMPT}
+    return f"""{SYSTEM_PROMPT}
 
 ### Current Database Schema Context:
 {schema_context}
@@ -66,6 +86,24 @@ def build_react_prompt(user_query: str, schema_context: str, steps: List[AgentSt
 ### Trajectory History:
 {history_str if history_str.strip() else "(No actions taken yet)"}
 
+Self-correction retries left: {retries_left}
 Now, provide your next Thought and Action, or your Final Answer.
 """
-    return prompt
+
+
+def build_synthesis_prompt(user_query: str, steps: List[AgentStep], reason: str) -> str:
+    """Prompt used when the step or retry budget runs out: answer from what you have."""
+    return f"""{SYSTEM_PROMPT}
+
+### User Analytical Question:
+{user_query}
+
+### Trajectory History:
+{format_trajectory_history(steps)}
+
+The run has stopped: {reason}. Do not call any more tools.
+Write your Final Answer using only numbers that appear in the Observations above.
+If they do not contain enough data to answer, say so plainly and say what failed.
+Thought: <one line>
+Final Answer: <answer>
+"""

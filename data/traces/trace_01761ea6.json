@@ -1,0 +1,61 @@
+{
+  "session_id": "01761ea6",
+  "user_query": "List each contractor that has received work orders.",
+  "created_at": "2026-12-05T10:16:02.828567+00:00",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_duration_ms": 114.35,
+  "success": true,
+  "stop_reason": "final_answer",
+  "final_answer": "The contractors that have received work orders are:\n1. Apex Drainage & Civil\n2. AquaFlow Hydro Jetting\n3. CityPark Arborists\n4. CivicRoads Victoria\n5. CleanCity Waste Logistics\n6. EcoRecycle Transport\n7. GreenThumb Horticultural Services\n8. MetroTraffic Engineering\n9. SignalTech Solutions\n10. UrbanSpark Electrical Systems",
+  "final_sql": "SELECT DISTINCT contractor_name FROM contractor_work_orders LIMIT 100",
+  "steps_count": 3,
+  "retries_count": 1,
+  "self_corrected": true,
+  "loop_detected": false,
+  "queries_executed": [
+    "SELECT DISTINCT contractor FROM contractor_work_orders;",
+    "SELECT DISTINCT contractor_name FROM contractor_work_orders;"
+  ],
+  "guardrail_blocks_count": 0,
+  "llm_calls": 3,
+  "prompt_tokens": 4115,
+  "completion_tokens": 232,
+  "thinking_tokens": 43,
+  "estimated_cost_usd": 0.0,
+  "steps": [
+    {
+      "step_number": 1,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT DISTINCT contractor FROM contractor_work_orders;"
+      },
+      "duration_ms": 2.94,
+      "is_error": true,
+      "error_message": "Guardrail Violation: Column 'contractor' could not be resolved. Line: 1, Col: 26. The column does not exist or is ambiguous (prefix it with a table alias). Valid columns: contractor_work_orders(work_order_id, incident_id, contractor_name, hours_billed, hourly_rate, total_cost, completion_date, quality_score)",
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "step_number": 2,
+      "tool_name": "execute_query",
+      "tool_args": {
+        "sql_query": "SELECT DISTINCT contractor_name FROM contractor_work_orders;"
+      },
+      "duration_ms": 37.39,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 1931,
+      "completion_tokens": 73
+    },
+    {
+      "step_number": 3,
+      "tool_name": null,
+      "tool_args": {},
+      "duration_ms": 11.85,
+      "is_error": false,
+      "error_message": null,
+      "prompt_tokens": 2184,
+      "completion_tokens": 159
+    }
+  ]
+}
