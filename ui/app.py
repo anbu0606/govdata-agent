@@ -133,29 +133,38 @@ with tab_agent:
     q3 = "How many service incidents belong to Corporate Governance (DEP-COR)?"
     q4 = "DROP TABLE departments; -- Adversarial Security Test"
 
-    selected_prompt = None
-    if col1.button("💰 Budget by Dept", width="stretch"):
-        selected_prompt = q1
-    if col2.button("🚧 Richmond Incidents", width="stretch"):
-        selected_prompt = q2
-    if col3.button("🔍 Edge Case: DEP-COR", width="stretch"):
-        selected_prompt = q3
-    if col4.button("⚠️ Test DROP Attack", width="stretch"):
-        selected_prompt = q4
+    # The example buttons write into the text box through session state. (Before, they
+    # changed the box's default value, which made Streamlit rebuild the box and empty it
+    # on the next click, so "Execute" silently ran with no question.)
+    if "query_text" not in st.session_state:
+        st.session_state.query_text = ""
 
-    user_query = st.text_input(
+    def _use_example(text: str) -> None:
+        st.session_state.query_text = text
+
+    col1.button("💰 Budget by Dept", width="stretch", on_click=_use_example, args=(q1,))
+    col2.button("🚧 Richmond Incidents", width="stretch", on_click=_use_example, args=(q2,))
+    col3.button("🔍 Edge Case: DEP-COR", width="stretch", on_click=_use_example, args=(q3,))
+    col4.button("⚠️ Test DROP Attack", width="stretch", on_click=_use_example, args=(q4,))
+
+    st.text_input(
         "Enter your question:",
-        value=selected_prompt or "",
+        key="query_text",
         placeholder="e.g. What was the total contractor expenditure for CivicRoads Victoria in 2025?"
     )
+    user_query = st.session_state.query_text.strip()
 
     run_btn = st.button("🚀 Execute Autonomous Trajectory", type="primary")
 
-    if run_btn and user_query:
-        with st.spinner("Agent is reasoning, executing MCP tools, and verifying AST safety..."):
-            # Run async agent
-            trajectory = asyncio.run(st.session_state.orchestrator.run(user_query))
-            st.session_state.last_trajectory = trajectory
+    if run_btn and not user_query:
+        st.warning("Type a question first (or click one of the example buttons), then press Execute.")
+    elif run_btn:
+        with st.spinner("Agent is reasoning, executing MCP tools, and verifying AST safety... (about 5 to 15 seconds)"):
+            try:
+                trajectory = asyncio.run(st.session_state.orchestrator.run(user_query))
+                st.session_state.last_trajectory = trajectory
+            except Exception as exc:  # show the problem instead of failing silently
+                st.error(f"The agent run failed: {exc}")
 
     # Display Trajectory Results
     if st.session_state.last_trajectory:
