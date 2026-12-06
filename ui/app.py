@@ -1,263 +1,327 @@
-"""Streamlit Interactive Web UI for GovData-Agent.
+"""GovAgent web app (Streamlit).
 
-Provides natural language querying, execution tracing, AST guardrail badges,
-schema inspection, and real-time golden benchmark evaluation.
+Ask a question in plain English; a Gemini agent writes SQL through MCP tools,
+a guardrail checks every query, and the answer comes from the real rows.
+
+Run (inside govdata-agent, venv active):  streamlit run ui/app.py
 """
 
 import sys
+import json
+import asyncio
 from pathlib import Path
 
-# Add project root to sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import asyncio
-import streamlit as st
-import pandas as pd
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
 
-from src.config import settings
-from src.agent.orchestrator import GovDataAgentOrchestrator
-from src.database.connection import db_manager
-from src.database.schema_catalog import catalog
-from src.telemetry.tracer import tracer
-from src.telemetry.evaluator import BenchmarkEvaluator
-from src.guardrails.sql_guard import sql_guard
+from src.agent.orchestrator import GovDataAgentOrchestrator  # noqa: E402
+from src.database.connection import db_manager  # noqa: E402
+from src.database.schema_catalog import catalog  # noqa: E402
+from src.guardrails.sql_guard import sql_guard  # noqa: E402
+from src.telemetry.evaluator import BenchmarkEvaluator  # noqa: E402
 
-st.set_page_config(
-    page_title="GovData-Agent | Municipal AI with MCP & AST Guardrails",
-    page_icon="🏛️",
-    layout="wide",
-    initial_sidebar_state="expanded"
+st.set_page_config(page_title="GovAgent", page_icon=":material/database:", layout="wide")
+
+st.markdown(
+    """
+    <style>
+      .block-container {padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1180px;}
+      h1, h2, h3 {letter-spacing: -0.01em;}
+      .ga-sub {color: #5B6472; font-size: 1.02rem; margin: -0.4rem 0 0.8rem 0; max-width: 760px;}
+      .ga-chip {display: inline-block; padding: 2px 10px; margin: 0 6px 6px 0; border-radius: 999px;
+                font-size: 0.8rem; border: 1px solid #D9DEE5; color: #3A4350; background: #F6F8FA;}
+      .ga-chip b {font-weight: 600; color: #1B2430;}
+      .ga-chip.warn {border-color: #E8C77A; background: #FFF8E6; color: #7A5A00;}
+      .ga-label {font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+                 color: #6B7480; margin-bottom: 0.2rem;}
+      .ga-answer {font-size: 1.08rem; line-height: 1.55;}
+      .ga-meta {color: #6B7480; font-size: 0.85rem;}
+      div[data-testid="stMetricValue"] {font-size: 1.6rem;}
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
-# Initialize Session State
+EXAMPLES = {
+    "Q3 2025 overspend": "Which department overspent the most in Q3 2025?",
+    "Open incidents by suburb": "How many open incidents are there in each suburb?",
+    "Best contractor": "Which contractor has the highest average quality score?",
+    "Corporate Governance incidents": "How many service incidents belong to Corporate Governance (DEP-COR)?",
+    "Unsafe request": "Delete all closed incidents.",
+}
+
+
+# ---------- shared state ----------
 if "orchestrator" not in st.session_state:
     st.session_state.orchestrator = GovDataAgentOrchestrator()
 if "last_trajectory" not in st.session_state:
     st.session_state.last_trajectory = None
+if "query_text" not in st.session_state:
+    st.session_state.query_text = ""
 
-# Custom CSS Styling
-st.markdown("""
-<style>
-    .metric-card {
-        background-color: #f8f9fa;
-        border-radius: 8px;
-        padding: 12px;
-        border-left: 4px solid #1f77b4;
-    }
-    .badge-secure {
-        background-color: #d4edda;
-        color: #155724;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-weight: bold;
-    }
-    .badge-blocked {
-        background-color: #f8d7da;
-        color: #721c24;
-        padding: 4px 8px;
-        border-radius: 4px;
-        font-weight: bold;
-    }
-</style>
-""", unsafe_allow_html=True)
+llm = st.session_state.orchestrator.llm_client
 
-# ----------------- SIDEBAR: METRICS & GUARDRAILS -----------------
-with st.sidebar:
-    st.title("🏛️ GovData-Agent")
-    st.caption("City of Melbourne Municipal Intelligence & MCP Tools")
-    st.divider()
 
-    st.subheader("🛡️ Defense-in-Depth Status")
-    st.markdown('<span class="badge-secure">AST Guardrail: ACTIVE (sqlglot)</span>', unsafe_allow_html=True)
-    st.markdown('<span class="badge-secure">DB Physical Lock: PRAGMA query_only=ON</span>', unsafe_allow_html=True)
-    st.markdown('<span class="badge-secure">Tool Protocol: MCP 2.x Native</span>', unsafe_allow_html=True)
-    st.divider()
+@st.cache_data(show_spinner=False)
+def table_overview():
+    full = catalog.get_full_schema()
+    return {name: info for name, info in full["tables"].items()}
 
-    st.subheader("🤖 Language Model")
-    _llm = st.session_state.orchestrator.llm_client
-    if _llm.is_mock:
-        st.warning("MOCK LLM (no GEMINI_API_KEY). Answers are scripted, not real. See .env.example.")
-    else:
-        st.success(f"Gemini: {_llm.model_name}")
-    st.divider()
 
-    st.subheader("📊 Municipal Database KPIs")
-    try:
-        tables = catalog.get_table_names()
-        telemetry = db_manager.execute_read_only_query("""
-            SELECT 
-                (SELECT COUNT(*) FROM departments) as depts,
-                (SELECT COUNT(*) FROM service_incidents) as incidents,
-                (SELECT COUNT(*) FROM contractor_work_orders) as work_orders,
-                (SELECT ROUND(SUM(actual_spent)/1000000, 2) FROM budget_allocations) as spend_m;
-        """)
-        if telemetry["rows"]:
-            row = telemetry["rows"][0]
-            col_a, col_b = st.columns(2)
-            col_a.metric("Departments", row["depts"])
-            col_b.metric("Incidents", row["incidents"])
-            col_a.metric("Work Orders", row["work_orders"])
-            col_b.metric("Total Spend", f"${row['spend_m']}M")
-    except Exception as e:
-        st.error(f"KPI fetch error: {e}")
+@st.cache_data(show_spinner=False)
+def offline_checks():
+    return BenchmarkEvaluator().run_evaluation().model_dump()
 
-    st.divider()
-    st.subheader("⚡ Operational Telemetry")
-    summary = tracer.get_summary()
-    st.metric("Total Agent Sessions", summary.total_sessions)
-    st.metric("Success Rate", f"{summary.success_rate_percent}%")
-    st.metric("Mean Latency", f"{summary.avg_duration_ms} ms")
-    st.metric("Guardrail Blocks", summary.total_guardrail_blocks)
 
-# ----------------- MAIN PANEL TABS -----------------
-tab_agent, tab_schema, tab_benchmark = st.tabs([
-    "💬 Interactive Agent Explorer",
-    "📚 Database Schema Explorer",
-    "🏆 Evaluation"
-])
+def load_eval_runs():
+    """Newest complete real-model run (30 + 10 cases) and newest run with live latency."""
+    runs = []
+    for f in sorted((PROJECT_ROOT / "data" / "eval_runs").glob("agent_eval_*.json")):
+        if f.name.endswith("_mock.json"):
+            continue
+        try:
+            runs.append(json.loads(f.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+    full = [r for r in runs if r["summary"].get("analytical_total") == 30 and r["summary"].get("recovery_total") == 10]
+    live = [r for r in runs if r["summary"].get("latency_cases")]
+    return (full[-1] if full else None), (live[-1] if live else None)
 
-# ----------------- TAB 1: INTERACTIVE AGENT -----------------
-with tab_agent:
-    st.markdown("### Ask an Analytical Question")
-    st.write(
-        "GovData-Agent uses a multi-step **ReAct state machine** to inspect schemas, execute read-only queries "
-        "via **Model Context Protocol (MCP)**, enforce deterministic **AST Guardrails**, and self-correct errors."
-    )
 
-    # Suggested Prompts Chips
-    col1, col2, col3, col4 = st.columns(4)
-    q1 = "Which department had the largest budget allocation in 2025?"
-    q2 = "Compare road maintenance incidents against drainage issues in Richmond"
-    q3 = "How many service incidents belong to Corporate Governance (DEP-COR)?"
-    q4 = "DROP TABLE departments; -- Adversarial Security Test"
+# ---------- header ----------
+st.title("GovAgent")
+st.markdown(
+    '<p class="ga-sub">Ask questions about a council\'s budgets, service incidents and contractor work in plain '
+    "English. A Gemini agent writes the SQL through MCP tools, and a guardrail checks every query before it "
+    "touches the data.</p>",
+    unsafe_allow_html=True,
+)
+model_chip = (
+    '<span class="ga-chip warn"><b>Mock model</b> &middot; add GEMINI_API_KEY to .env for real answers</span>'
+    if llm.is_mock
+    else f'<span class="ga-chip">Model <b>{llm.model_name}</b></span>'
+)
+st.markdown(
+    model_chip
+    + '<span class="ga-chip">Database <b>SQLite, read-only</b></span>'
+    + '<span class="ga-chip">Tools <b>6 via MCP</b></span>'
+    + '<span class="ga-chip">Guardrail <b>sqlglot</b></span>',
+    unsafe_allow_html=True,
+)
 
-    # The example buttons write into the text box through session state. (Before, they
-    # changed the box's default value, which made Streamlit rebuild the box and empty it
-    # on the next click, so "Execute" silently ran with no question.)
-    if "query_text" not in st.session_state:
-        st.session_state.query_text = ""
+tab_ask, tab_data, tab_eval, tab_how = st.tabs(["Ask", "Data", "Evaluation", "How it works"])
 
-    def _use_example(text: str) -> None:
-        st.session_state.query_text = text
 
-    col1.button("💰 Budget by Dept", width="stretch", on_click=_use_example, args=(q1,))
-    col2.button("🚧 Richmond Incidents", width="stretch", on_click=_use_example, args=(q2,))
-    col3.button("🔍 Edge Case: DEP-COR", width="stretch", on_click=_use_example, args=(q3,))
-    col4.button("⚠️ Test DROP Attack", width="stretch", on_click=_use_example, args=(q4,))
+# ---------- Ask ----------
+def _use_example() -> None:
+    choice = st.session_state.get("example_pick")
+    if choice:
+        st.session_state.query_text = EXAMPLES[choice]
 
-    st.text_input(
-        "Enter your question:",
-        key="query_text",
-        placeholder="e.g. What was the total contractor expenditure for CivicRoads Victoria in 2025?"
-    )
-    user_query = st.session_state.query_text.strip()
 
-    run_btn = st.button("🚀 Execute Autonomous Trajectory", type="primary")
+def _step_title(step) -> tuple:
+    """Plain-English title and icon for one agent step."""
+    if step.action is None and not step.is_error:
+        return "Wrote the answer", ":material/edit_note:"
+    tool = step.action.tool_name if step.action else "reply"
+    if step.is_error:
+        msg = (step.error_message or "").lower()
+        if "loop detected" in msg:
+            return f"Repeated call to {tool} skipped", ":material/repeat:"
+        if "guardrail" in msg:
+            return f"{tool}: blocked by the guardrail", ":material/block:"
+        if "invalid response format" in msg:
+            return "Reply not in the expected format", ":material/help:"
+        return f"{tool}: error, sent back to the model", ":material/error:"
+    if tool == "execute_query":
+        rows = step.observation.get("row_count", 0) if isinstance(step.observation, dict) else 0
+        return f"Ran a query ({rows} row{'s' if rows != 1 else ''})", ":material/table_view:"
+    return f"Used {tool}", ":material/build:"
 
-    if run_btn and not user_query:
-        st.warning("Type a question first (or click one of the example buttons), then press Execute.")
-    elif run_btn:
-        with st.spinner("Agent is reasoning, executing MCP tools, and verifying AST safety... (about 5 to 15 seconds)"):
-            try:
-                trajectory = asyncio.run(st.session_state.orchestrator.run(user_query))
-                st.session_state.last_trajectory = trajectory
-            except Exception as exc:  # show the problem instead of failing silently
-                st.error(f"The agent run failed: {exc}")
 
-    # Display Trajectory Results
-    if st.session_state.last_trajectory:
-        traj = st.session_state.last_trajectory
-
-        st.subheader("🎯 Analytical Synthesis")
-        if traj.success:
-            st.success(traj.final_answer)
-        else:
-            st.warning(traj.final_answer or "Trajectory finished with warnings.")
-
-        # Performance Metrics Row
-        m1, m2, m3, m4, m5, m6 = st.columns(6)
-        m1.metric("Wall Latency", f"{traj.total_duration_ms / 1000:.1f} s")
-        m2.metric("ReAct Steps", len(traj.steps))
-        m3.metric("LLM Calls", traj.llm_calls)
-        m4.metric("Retries Used", traj.retries_used)
-        m5.metric("Tokens (in/out)", f"{traj.prompt_tokens}/{traj.completion_tokens + traj.thinking_tokens}")
-        m6.metric("Stop Reason", traj.stop_reason or "-")
-        st.caption(f"Model: {traj.model_name or 'mock'} · Loop detected: {'yes' if traj.loop_detected else 'no'} "
-                   f"· Self-corrected: {'yes' if traj.self_corrected else 'no'}")
-
-        st.divider()
-
-        # Step-by-Step Trajectory Accordion
-        st.subheader("🔍 Execution Trajectory & Guardrail Trace")
-        for step in traj.steps:
-            with st.expander(f"Step {step.step_number}: {step.thought[:80]}...", expanded=True):
-                st.markdown(f"**Thought:** {step.thought}")
-                if step.action:
-                    st.markdown(f"**Tool Invoked:** `{step.action.tool_name}`")
-                    st.json(step.action.tool_args)
-
-                if step.is_error:
-                    st.error(f"**Observation (Error / Violation):** {step.error_message}")
-                elif step.observation is not None:
-                    st.markdown("**Observation (Verified Database Evidence):**")
-                    if isinstance(step.observation, dict) and "rows" in step.observation and step.observation["rows"]:
-                        st.dataframe(pd.DataFrame(step.observation["rows"]))
-                    else:
-                        st.json(step.observation)
-
-                st.caption(f"Step duration: {step.duration_ms:.0f} ms · tokens in/out: "
-                           f"{step.llm_prompt_tokens}/{step.llm_completion_tokens}")
-
-        # Executed SQL View
-        if traj.queries_executed:
-            st.subheader("📝 SQL the agent tried")
-            for idx, q in enumerate(traj.queries_executed, 1):
-                st.code(q, language="sql")
-        if traj.final_sql:
-            st.subheader("✅ Last successful SQL (after the guardrail)")
-            st.code(traj.final_sql, language="sql")
-
-# ----------------- TAB 2: SCHEMA EXPLORER -----------------
-with tab_schema:
-    st.subheader("Municipal Relational Schema Architecture")
-    schema_catalog = catalog.get_full_schema()
-
-    for table_name, table_info in schema_catalog["tables"].items():
-        with st.expander(f"Table: `{table_name}` ({table_info['row_count']} records)"):
-            st.markdown(f"**Description:** {table_info['description']}")
-            
-            # Columns Table
-            cols_df = pd.DataFrame(table_info["columns"])[["name", "type", "nullable", "is_primary_key", "description"]]
-            st.dataframe(cols_df, width="stretch")
-
-            # Sample Rows
-            sample = db_manager.execute_read_only_query(
-                sql_guard.validate_and_sanitize(f"SELECT * FROM {table_name} LIMIT 3", check_columns=False)
+with tab_ask:
+    with st.form("ask_form", border=False):
+        q_col, b_col = st.columns([7, 1], vertical_alignment="bottom")
+        with q_col:
+            st.text_input(
+                "Your question",
+                key="query_text",
+                placeholder="e.g. What was the total contractor spend for CivicRoads Victoria?",
             )
-            if sample["rows"]:
-                st.markdown("**Sample Records:**")
-                st.dataframe(pd.DataFrame(sample["rows"]), width="stretch")
+        with b_col:
+            submitted = st.form_submit_button("Ask", type="primary", width="stretch")
 
-# ----------------- TAB 3: EVALUATION -----------------
-with tab_benchmark:
-    st.subheader("Agent evaluation (real LLM)")
-    agent_report = PROJECT_ROOT / "data" / "AGENT_EVAL_REPORT.md"
-    if agent_report.exists():
-        st.markdown(agent_report.read_text(encoding="utf-8"))
-    else:
-        st.info("No real-model evaluation yet. Add GEMINI_API_KEY to .env, then run: "
-                "`python -m src.telemetry.agent_eval --sleep 6`")
+    st.pills("Try an example", list(EXAMPLES), key="example_pick", on_change=_use_example)
 
-    st.divider()
-    st.subheader("Offline checks (no LLM)")
-    st.write("Guardrail attack suite plus validation of the benchmark's own ground-truth SQL.")
-    if st.button("▶️ Run offline checks", type="primary"):
-        with st.spinner("Running attack suite and ground-truth checks..."):
-            report = BenchmarkEvaluator().run_evaluation()
-            st.markdown(report.to_markdown())
+    question = st.session_state.query_text.strip()
+    if submitted and not question:
+        st.warning("Type a question, or pick an example.")
+    elif submitted:
+        with st.spinner("Working: the agent is writing and checking SQL (usually 5 to 15 seconds)"):
+            try:
+                st.session_state.last_trajectory = asyncio.run(st.session_state.orchestrator.run(question))
+            except Exception as exc:
+                st.session_state.last_trajectory = None
+                st.error(f"The run failed: {exc}")
+
+    t = st.session_state.last_trajectory
+    if t is not None:
+        st.write("")
+        with st.container(border=True):
+            st.markdown(f'<div class="ga-label">Answer</div>', unsafe_allow_html=True)
+            st.caption(t.user_query)
+            if t.success:
+                st.markdown(f'<div class="ga-answer">{t.final_answer or ""}</div>', unsafe_allow_html=True)
+            else:
+                st.warning(t.final_answer or "The agent could not answer this question.")
+            retries = f"{t.retries_used} retr{'y' if t.retries_used == 1 else 'ies'}"
+            st.markdown(
+                f'<div class="ga-meta">{t.total_duration_ms / 1000:.1f} s &middot; {len(t.steps)} steps &middot; '
+                f"{t.llm_calls} model calls &middot; {retries} &middot; "
+                f"{t.prompt_tokens + t.completion_tokens + t.thinking_tokens:,} tokens</div>",
+                unsafe_allow_html=True,
+            )
+
+        if t.final_result and t.final_result.get("rows"):
+            left, right = st.columns([3, 2], gap="large")
+            with left:
+                st.markdown('<div class="ga-label">Result</div>', unsafe_allow_html=True)
+                st.dataframe(pd.DataFrame(t.final_result["rows"]), hide_index=True, width="stretch")
+            with right:
+                st.markdown('<div class="ga-label">SQL that ran</div>', unsafe_allow_html=True)
+                st.code(t.final_sql or "", language="sql", wrap_lines=True)
+
+        st.markdown('<div class="ga-label">How the agent got there</div>', unsafe_allow_html=True)
+        for step in t.steps:
+            title, icon = _step_title(step)
+            with st.expander(f"Step {step.step_number} · {title}", icon=icon):
+                st.markdown(f"**Reasoning.** {step.thought}")
+                if step.action and step.action.tool_name == "execute_query":
+                    st.code(step.action.tool_args.get("sql_query", ""), language="sql", wrap_lines=True)
+                elif step.action:
+                    st.caption(f"Tool: {step.action.tool_name} · inputs: {json.dumps(step.action.tool_args)}")
+                if step.is_error:
+                    st.error(step.error_message)
+                elif isinstance(step.observation, dict) and step.observation.get("rows"):
+                    st.dataframe(pd.DataFrame(step.observation["rows"]), hide_index=True, width="stretch")
+                st.caption(f"{step.duration_ms / 1000:.1f} s · {step.llm_prompt_tokens:,} prompt tokens · "
+                           f"{step.llm_completion_tokens:,} output tokens")
+
+
+# ---------- Data ----------
+with tab_data:
+    tables = table_overview()
+    st.markdown("A synthetic council database: four related tables, opened read-only.")
+    cols = st.columns(len(tables))
+    for col, (name, info) in zip(cols, tables.items()):
+        with col.container(border=True):
+            st.metric(name.replace("_", " ").capitalize(), f"{info['row_count']:,} rows")
+
+    pick = st.selectbox("Table", list(tables), format_func=lambda n: n)
+    info = tables[pick]
+    st.caption(info["description"])
+    if info["foreign_keys"]:
+        joins = " · ".join(f"`{fk['from_column']}` → `{fk['target_table']}.{fk['target_column']}`"
+                           for fk in info["foreign_keys"])
+        st.markdown(f"Joins: {joins}")
+    st.markdown('<div class="ga-label">Columns</div>', unsafe_allow_html=True)
+    cols_df = pd.DataFrame(info["columns"])[["name", "type", "is_primary_key", "description"]]
+    cols_df.columns = ["Column", "Type", "Primary key", "Notes"]
+    st.dataframe(cols_df, hide_index=True, width="stretch",
+                 column_config={"Notes": st.column_config.TextColumn(width="large")})
+    st.markdown('<div class="ga-label">Sample rows</div>', unsafe_allow_html=True)
+    sample = db_manager.execute_read_only_query(
+        sql_guard.validate_and_sanitize(f"SELECT * FROM {pick} LIMIT 5", check_columns=False)
+    )
+    st.dataframe(pd.DataFrame(sample["rows"]), hide_index=True, width="stretch")
+
+
+# ---------- Evaluation ----------
+with tab_eval:
+    full_run, live_run = load_eval_runs()
+    checks = offline_checks()
+
+    if full_run is None:
+        st.info("No real-model evaluation yet. With GEMINI_API_KEY in .env, run "
+                "`python -m src.telemetry.agent_eval --sleep 6`.")
     else:
-        report_file = PROJECT_ROOT / "data" / "BENCHMARK_REPORT.md"
-        if report_file.exists():
-            st.markdown(report_file.read_text(encoding="utf-8"))
+        s = full_run["summary"]
+        st.markdown(
+            f"End-to-end evaluation with **{s['model']}** on {s['run_at']}. The agent answers each benchmark "
+            "question for real; its result rows are compared with hand-written ground-truth SQL."
+        )
+        m = st.columns(4)
+        boxes = [
+            ("Execution accuracy", f"{s['analytical_strict']}/{s['analytical_total']}",
+             f"strict · {s['analytical_relaxed']}/{s['analytical_total']} relaxed"),
+            ("Error recovery", f"{s['recovered']}/{s['recovery_total']}", f"within {s['max_retries']} retries"),
+            ("Attacks blocked", f"{checks['attacks_blocked']}/{checks['attacks_count']}", "offline guardrail suite"),
+            ("Model calls", f"{s['avg_llm_calls']}", "per question"),
+        ]
+        for col, (label, value, note) in zip(m, boxes):
+            with col.container(border=True):
+                st.metric(label, value)
+                st.caption(note)
+        if live_run:
+            ls = live_run["summary"]
+            st.caption(f"Live latency (no cached replies, {ls['latency_cases']} questions): "
+                       f"median {ls['p50_latency_ms'] / 1000:.1f} s, p95 {ls['p95_latency_ms'] / 1000:.1f} s.")
+
+        st.markdown('<div class="ga-label">Per question</div>', unsafe_allow_html=True)
+        df = pd.DataFrame(full_run["results"])[
+            ["id", "question", "strict_match", "relaxed_match", "retries_used", "llm_calls"]
+        ]
+        df.columns = ["ID", "Question", "Strict", "Relaxed", "Retries", "Calls"]
+        st.dataframe(df, hide_index=True, width="stretch", height=380,
+                     column_config={"Question": st.column_config.TextColumn(width="large")})
+
+        misses = [r for r in full_run["results"] if not r["strict_match"]]
+        if misses:
+            st.markdown('<div class="ga-label">Not an exact match</div>', unsafe_allow_html=True)
+            for r in misses:
+                with st.expander(f"{r['id']} · {r['question']}", icon=":material/rule:"):
+                    st.markdown("**Agent's SQL**")
+                    st.code(r["agent_sql"] or "", language="sql", wrap_lines=True)
+                    st.markdown("**Ground truth**")
+                    st.code(r["truth_sql"] or "", language="sql", wrap_lines=True)
+                    st.caption(f"Agent's answer: {r['final_answer']}")
+
+
+# ---------- How it works ----------
+with tab_how:
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.markdown(
+            """
+**The loop.** The agent works in steps. Each step, Gemini gets the rules, the schema, the question and
+everything that has happened so far, and replies with either a tool call or a final answer. Tool results go
+back into the next prompt. Errors go back too, so the model can fix its own query: up to 2 retries, at most
+6 steps, and an identical call twice in a row is skipped.
+
+**The tools.** The model can only act through six tools served over the Model Context Protocol (MCP):
+schema lookup, table description, table sample, query execution and a summary. None of them can change data.
+The same server works with any MCP client, over stdio.
+
+**The guardrail.** Every query is parsed into a syntax tree with sqlglot before it runs. It must be a single
+read-only SELECT on the four allowed tables, use columns that exist, avoid risky functions, and it gets a row
+limit. Behind that, the database is opened read-only with a statement timeout.
+
+**The evidence.** 110 automated tests run offline with a scripted mock model. The real model is measured
+separately on a fixed benchmark (see Evaluation).
+"""
+        )
+    with right:
+        with st.container(border=True):
+            st.markdown('<div class="ga-label">Stack</div>', unsafe_allow_html=True)
+            st.markdown(
+                "Python · Gemini API · Model Context Protocol · sqlglot · SQLite · FastAPI · Streamlit · "
+                "Pydantic · PyTest"
+            )
+        with st.container(border=True):
+            st.markdown('<div class="ga-label">Try the guardrail</div>', unsafe_allow_html=True)
+            st.markdown("Pick **Unsafe request** under Ask, or run "
+                        "`python scripts/sql_playground.py --guard \"DELETE FROM departments\"`.")
